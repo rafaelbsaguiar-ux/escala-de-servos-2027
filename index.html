@@ -337,14 +337,17 @@ async function lerAba(aba){
   return csv(t);
 }
 function montaMes(rows){
-  const cab = rows[0] || [], tipos = rows[1] || [], cultos = [], areas = [];
+  const reData = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/;
+  let dr = rows.slice(0, 6).findIndex(r => r.some(v => reData.test(String(v).trim())));
+  if (dr < 0) dr = 0;
+  const cab = rows[dr] || [], tipos = rows[dr+1] || [], cultos = [], areas = [];
   cab.forEach((v, j) => {
-    const mm = String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!mm) return;
-    const data = new Date(+mm[3], +mm[2]-1, +mm[1]);
-    cultos.push({ j, id: `${mm[3]}-${pad(mm[2])}-${pad(mm[1])}`, d: +mm[1], m: +mm[2]-1, w: data.getDay(), data, tipo: String(tipos[j]||'').trim() || DIAF[data.getDay()], slots: {} });
+    const mm = String(v).trim().match(reData); if (!mm) return;
+    const ano = +(mm[3] || ANO), data = new Date(ano, +mm[2]-1, +mm[1]);
+    cultos.push({ j, id: `${ano}-${pad(mm[2])}-${pad(mm[1])}`, d: +mm[1], m: +mm[2]-1, w: data.getDay(), data, tipo: String(tipos[j]||'').trim() || DIAF[data.getDay()], slots: {} });
   });
   let ult = '';
-  rows.slice(2).forEach((row, i) => {
+  rows.slice(dr + 2).forEach((row, i) => {
     const area = String(row[0]||'').trim() || ult, lab = String(row[1]||'').trim();
     if (!area || !lab) return; ult = area;
     const id = fold(area);
