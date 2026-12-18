@@ -145,6 +145,7 @@ svg{flex:none}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;align-items:baseline}
 .kv dt{font-size:13px;color:var(--mute)}
 .kv dd{margin:0;font-weight:700;font-size:16.5px}
+.kv dd.full{grid-column:1/-1}
 .kv dd.na{color:var(--mute);font-weight:500;font-style:italic}
 mark{background:var(--hi);color:inherit;border-radius:5px;padding:0 3px}
 .cf{color:var(--warn);text-decoration:underline wavy;text-underline-offset:4px}
@@ -349,12 +350,12 @@ function montaMes(rows){
   let ult = '';
   rows.slice(dr + 2).forEach((row, i) => {
     const area = String(row[0]||'').trim() || ult, lab = String(row[1]||'').trim();
-    if (!area || !lab) return; ult = area;
+    if (!area || (!lab && !String(row[0]||'').trim())) return; ult = area;
     const id = fold(area);
     let a = areas.find(x => x.id === id);
     if (!a){ a = { id, nome: area, cor: CORES[id] || EXTRA[areas.length % EXTRA.length], roles: [] }; areas.push(a); }
     const r = String(i);
-    a.roles.push([r, lab]);
+    a.roles.push([r, fold(lab) === fold(area) ? '' : lab]);
     for (const cu of cultos){ const v = String(row[cu.j]||'').trim().replace(/\s+/g,' '); if (v) cu.slots[a.id+'.'+r] = v; }
   });
   return { cultos, areas };
@@ -394,7 +395,7 @@ function conflitos(cu){
   for (const a of MIN) for (const [r, lab] of a.roles){
     const v = cu.slots[a.id+'.'+r]; if (!v) continue;
     const b = base(v); if (!by.has(b)) by.set(b, []);
-    by.get(b).push({ k: a.id+'.'+r, nome: v, f: `${a.nome} · ${lab}` });
+    by.get(b).push({ k: a.id+'.'+r, nome: v, f: lab ? `${a.nome} · ${lab}` : a.nome });
   }
   return [...by.values()].filter(x => x.length > 1);
 }
@@ -456,7 +457,7 @@ function renderInicio(){
   const items = meus.map(s => {
     const past = s.cu.data < hoje0;
     return `<li class="${past ? 'past' : ''} ${s === prox ? 'nx' : ''}"><div class="when">${pad(s.cu.d)} ${MES3[s.cu.m]} · ${DIAF[s.cu.w].toUpperCase()}${s === prox ? ' · PRÓXIMO' : ''}</div>
-      <div class="card sv"><div class="svh"><h3>${esc(s.a.nome)}<small>${esc(s.lab)}</small></h3></div>
+      <div class="card sv"><div class="svh"><h3>${esc(s.a.nome)}${s.lab ? `<small>${esc(s.lab)}</small>` : ''}</h3></div>
       <div class="pills"><span class="pl">${esc(s.cu.tipo.toUpperCase())}</span></div>
       <div class="with">${s.col.length ? 'Com ' + s.col.map(esc).join(', ') : 'Só você nesta área'}</div></div></li>`;
   }).join('');
@@ -484,7 +485,7 @@ function renderMes(){
     const g = agrupa(a, cu);
     if (!g.length && !sempre) return '';
     const rows = g.length ? g : [[a.roles[0][1], []]];
-    return `<div class="blk" style="--c:${a.cor}"><h4>${esc(a.nome)}</h4><dl class="kv">${rows.map(([lab, ns]) => `<dt>${esc(lab)}</dt>${ns.length ? `<dd>${ns.map(n => nome(n, cf.has(n))).join(', ')}</dd>` : '<dd class="na">a definir</dd>'}`).join('')}</dl></div>`;
+    return `<div class="blk" style="--c:${a.cor}"><h4>${esc(a.nome)}</h4><dl class="kv">${rows.map(([lab, ns]) => `${lab ? `<dt>${esc(lab)}</dt>` : ''}${ns.length ? `<dd${lab ? '' : ' class="full"'}>${ns.map(n => nome(n, cf.has(n))).join(', ')}</dd>` : `<dd class="na${lab ? '' : ' full'}">a definir</dd>`}`).join('')}</dl></div>`;
   };
   $('mlist').innerHTML = list.map(cu => {
     const cf = new Set(conflitos(cu).flat().map(x => x.nome));
@@ -573,7 +574,7 @@ function mensagem(list, areas){
     let n = 0;
     for (const a of areas){
       const g = agrupa(a, cu); if (!g.length) continue; n++;
-      L.push(uma ? g.map(([l, ns]) => `▸ ${l}: *${ns.join(', ')}*`).join('\n') : `▸ ${a.nome}: ${g.map(([l, ns]) => `${l} *${ns.join(', ')}*`).join(' · ')}`);
+      L.push(uma ? g.map(([l, ns]) => (l ? `▸ ${l}: *${ns.join(', ')}*` : `▸ *${ns.join(', ')}*`)).join('\n') : `▸ ${a.nome}: ${g.map(([l, ns]) => (l ? `${l} *${ns.join(', ')}*` : `*${ns.join(', ')}*`)).join(' · ')}`);
     }
     if (!n) L.push('_a definir_');
     L.push('');
@@ -652,7 +653,7 @@ function resumoTabela(list, areas){
       for (const [lab, ns] of itens){
         med.font = F(800, 31);
         const ls = ns ? quebra(med, ns.join(', '), colW - 40) : ['a definir'];
-        out.push({ lab, ls, na: !ns }); h += 24 + ls.length * 38 + 10;
+        out.push({ lab, ls, na: !ns }); h += (lab ? 24 : 0) + ls.length * 38 + 10;
       }
       return { out, h };
     });
@@ -692,8 +693,9 @@ function resumoTabela(list, areas){
         for (const it of c.out){
           x.fillStyle = '#7a8196'; x.font = F(600, 20); x.fillText(it.lab, cx, cy + 16);
           x.fillStyle = it.na ? '#a3a9ba' : '#1a2238'; x.font = it.na ? F(500, 27) : F(800, 31);
-          it.ls.forEach((t, k) => x.fillText(t, cx, cy + 54 + k*38));
-          cy += 24 + it.ls.length * 38 + 10;
+          const o = it.lab ? 0 : 24;
+          it.ls.forEach((t, k) => x.fillText(t, cx, cy + 54 - o + k*38));
+          cy += (it.lab ? 24 : 0) + it.ls.length * 38 + 10;
         }
       });
       y += l.h + G;
@@ -715,7 +717,7 @@ function cartao(cu, areas){
   const medeBloco = (b, w) => {
     const cols = b.g.length > 4 ? 2 : 1, cw = (w - 56 - (cols-1)*24) / cols;
     med.font = F(700, 34);
-    const hs = b.g.map(([, ns]) => 30 + quebra(med, ns.join(', '), cw).length * 42 + 14);
+    const hs = b.g.map(([lb, ns]) => (lb ? 30 : 0) + quebra(med, ns.join(', '), cw).length * 42 + 14);
     const porCol = Math.ceil(b.g.length / cols); let h = 0;
     for (let c = 0; c < cols; c++) h = Math.max(h, hs.slice(c*porCol, (c+1)*porCol).reduce((s, v) => s + v, 0));
     return { cw, hs, porCol, h: 28 + 44 + h + 14 };
@@ -746,7 +748,7 @@ function cartao(cu, areas){
         const c = Math.floor(j / m.porCol), idx = j % m.porCol, cx = X + 36 + c * (m.cw + 24);
         const cy = y + 72 + m.hs.slice(c*m.porCol, c*m.porCol + idx).reduce((s, v) => s + v, 0);
         x.fillStyle = '#6b6f80'; x.font = F(600, 24); x.fillText(lab, cx, cy + 24);
-        x.fillStyle = '#1a2238'; x.font = F(700, 34); quebra(x, ns.join(', '), m.cw).forEach((t, k) => x.fillText(t, cx, cy + 64 + k*42));
+        x.fillStyle = '#1a2238'; x.font = F(700, 34); quebra(x, ns.join(', '), m.cw).forEach((t, k) => x.fillText(t, cx, cy + (lab ? 64 : 34) + k*42));
       });
     });
     y += h + G;
