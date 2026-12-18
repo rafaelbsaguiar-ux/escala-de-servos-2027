@@ -289,7 +289,7 @@ const MES3 = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV',
 const DIA = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
 const DIAF = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const COR = { 0: '#2a5bd7', 1: '#5a6478', 2: '#5a6478', 3: '#1d2b53', 4: '#5a6478', 5: '#5a6478', 6: '#5a6478' };
-const CORES = { 'pregacao': '#2a5bd7', 'diaconia': '#0e8a8c', 'intercessao': '#7c4dc4', 'recepcao': '#a16207', 'start kids': '#d93f78', 'midia e som': '#5a6478', 'louvor': '#4f46e5' };
+const CORES = { 'pregacao': '#2a5bd7', 'oferta': '#15803d', 'diaconia': '#0e8a8c', 'intercessao': '#7c4dc4', 'recepcao': '#a16207', 'start kids': '#d93f78', 'midia e som': '#5a6478', 'louvor': '#4f46e5' };
 const EXTRA = ['#0f766e', '#9333ea', '#b45309', '#be123c', '#0369a1'];
 
 const $ = id => document.getElementById(id);
@@ -377,7 +377,7 @@ async function carregaPessoas(){
 function usaMes(m){
   const md = dados.get(m) || { cultos: [], areas: [] };
   MIN = md.areas; MINM = Object.fromEntries(MIN.map(a => [a.id, a]));
-  PRINC = MIN.filter(a => /prega|palavra|diacon/.test(a.id)).map(a => a.id);
+  PRINC = MIN.filter(a => /prega|palavra|oferta|diacon/.test(a.id)).map(a => a.id);
   if (!PRINC.length) PRINC = MIN.slice(0, 2).map(a => a.id);
 }
 const cultosDoMes = m => dados.get(m)?.cultos || [];
@@ -566,7 +566,7 @@ async function renderEnviar(){
 function mensagem(list, areas){
   const uma = areas.length === 1;
   const L = [`*ESCALA DE ${MESES[state.m].toUpperCase()} ${ANO}*`];
-  if (areas.length < MIN.length) L.push(`_${areas.map(a => a.nome).join(' e ')}_`);
+  if (areas.length < MIN.length) L.push(`_${juntaNomes(areas.map(a => a.nome))}_`);
   L.push('');
   for (const cu of list){
     L.push(`📅 *${DIAF[cu.w]}, ${pad(cu.d)}/${pad(cu.m+1)}* · ${cu.tipo}`);
@@ -589,7 +589,8 @@ const F = (w, s) => `${w} ${s}px Inter, system-ui, sans-serif`;
 function quebra(x, t, maxW){ const out = []; let line = ''; for (const w of String(t).split(' ')){ const tt = line ? line + ' ' + w : w; if (x.measureText(tt).width > maxW && line){ out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out; }
 function tela(W, H){ const S = Math.min(2, 4096 / W, 8000 / H); const cv = document.createElement('canvas'); cv.width = Math.round(W*S); cv.height = Math.round(H*S); const x = cv.getContext('2d'); x.scale(S, S); return [cv, x]; }
 const med = document.createElement('canvas').getContext('2d');
-const tituloAreas = areas => areas.length === MIN.length ? 'Todas as áreas' : areas.map(a => a.nome).join(' e ');
+const juntaNomes = ns => ns.length > 1 ? ns.slice(0, -1).join(', ') + ' e ' + ns[ns.length-1] : (ns[0] || '');
+const tituloAreas = areas => areas.length === MIN.length ? 'Todas as áreas' : juntaNomes(areas.map(a => a.nome));
 
 // pedaços "rótulo nome" em linhas, para o resumo
 function fluxo(g, maxW){
