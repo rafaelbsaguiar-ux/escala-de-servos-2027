@@ -913,6 +913,8 @@ function secaoDizimistas(y){
 const PUB = () => `https://sheets.googleapis.com/v4/spreadsheets/${typeof PLANILHA_ID !== 'undefined' ? PLANILHA_ID : ''}`;
 async function lerPessoasPub(){
   if (DEMO) return [['Nome'], ['Ana Paula'], ['Bruno'], ['Carla'], ['Diego'], ['Fábio']];
+  /* A planilha da escala é pública: lê do mesmo jeito que o site (sem depender da conta logada ter acesso a ela). */
+  if (typeof lerAba === 'function'){ try { return (await lerAba('Pessoas')).map(r => [r[0] || '']); } catch (e) {} }
   const j = await gf(`${PUB()}/values/${rng('Pessoas', 'A1:A')}`); return j.values || [];
 }
 async function telaAcesso(){
