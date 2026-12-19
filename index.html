@@ -803,7 +803,7 @@ function render(){
   if (state.v === 'enviar') renderEnviar();
 }
 async function irMes(m, force){ state.m = m; render(); await carregaMes(m, force); if (state.m === m) render(); }
-function rota(){ const v = location.hash.slice(1); state.v = ['inicio','mes','enviar'].includes(v) ? v : 'inicio'; render(); }
+function rota(){ const v = location.hash.slice(1); if (v.startsWith('g-')) return; state.v = ['inicio','mes','enviar'].includes(v) ? v : 'inicio'; render(); }
 
 /* ---------- eventos ---------- */
 addEventListener('hashchange', rota);
@@ -830,6 +830,9 @@ $('v-enviar').addEventListener('click', async e => {
 });
 $('sairAdm').onclick = () => { try { localStorage.removeItem('escala-admin'); } catch {} location.href = location.pathname.replace(/\/admin\/?$/i, '/'); };
 $('planilha').href = `https://docs.google.com/spreadsheets/d/${PLANILHA_ID}/edit`;
+
+/* ---------- área do administrador (menu lateral) ---------- */
+if (ADMIN){ const g = document.createElement('script'); g.src = '/gestao.js'; document.body.appendChild(g); }
 
 /* ---------- início ---------- */
 rota();
