@@ -1012,9 +1012,21 @@ async function paginasPdf(buf, lib){
   const doc = await pdfjs.getDocument({ data: buf }).promise, pags = [];
   for (let p = 1; p <= doc.numPages; p++){
     const tc = await (await doc.getPage(p)).getTextContent();
-    pags.push(tc.items.filter(it => it.str && it.str.trim()).map(it => ({ x: it.transform[4], y: it.transform[5], s: it.str.trim() })));
+    pags.push(juntarNegrito(tc.items.filter(it => it.str && it.str.trim()).map(it => ({ x: it.transform[4], y: it.transform[5], s: it.str }))));
   }
   return pags;
+}
+/* Alguns navegadores (Firefox) gravam o negrito como pedaços de 1–3 letras sobrepostos ("D","DA","AT","TA","A").
+   Junta esses pedaços de volta numa palavra só ("DATA"). */
+function juntarNegrito(its){
+  const ord = its.slice().sort((a, b) => Math.round(b.y) - Math.round(a.y) || a.x - b.x), out = [];
+  let cur = null, ult = null;
+  for (const it of ord){
+    if (cur && Math.abs(it.y - cur.y) < 1 && it.s.length <= 6 && ult.s.length <= 6 && it.x - ult.x >= 0 && it.x - ult.x < 12){ cur.partes.push(it.s); ult = it; continue; }
+    cur = { x: it.x, y: it.y, partes: [it.s] }; out.push(cur); ult = it;
+  }
+  const desdobra = t => { let r = ''; for (let k = 0; k < t.length;){ if (t[k] !== ' ' && t[k + 1] === t[k]){ r += t[k]; k += 2; } else { r += t[k]; k++; } } return r.replace(/\s+/g, ' '); };
+  return out.map(c => ({ x: c.x, y: c.y, s: (c.partes.length >= 3 ? desdobra(c.partes.join('')) : c.partes.join(' ')).trim() })).filter(i => i.s);
 }
 function linhasDe(pags){
   const out = [];
