@@ -38,6 +38,61 @@ svg{flex:none}
 </style>
 </head>
 <body>
+<style>
+/* ---------- área do servo: login + menu lateral ---------- */
+#sSide,#sTop,#sVeu,#login,#voltaLogin{display:none}
+body.servo{padding-left:250px}
+body.servo #tiles,body.servo #trocar{display:none!important}
+body.servo #sSide{display:flex;position:fixed;inset:0 auto 0 0;width:250px;background:#1d2b53;color:#e8ecf6;flex-direction:column;padding:18px 12px;z-index:20;overflow-y:auto}
+#sSide .brand,#login .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;line-height:1.2}
+#sSide .brand{padding:4px 10px 18px;color:#fff}
+.brand small{display:block;font-weight:600;font-size:12.5px;opacity:.75}
+.logo{width:38px;height:38px;border-radius:12px;background:#2a5bd7;display:grid;place-items:center;flex:none;color:#fff}
+#sSide nav{display:grid;gap:2px}
+#sSide a,#sSide button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:12px;color:#d5dbef;text-decoration:none;font-weight:600;font-size:15px;border:0;background:none;width:100%;text-align:left}
+#sSide a:hover,#sSide button:hover{background:rgba(255,255,255,.08);color:#fff}
+#sSide a[aria-current=page]{background:#fff;color:#1d2b53}
+#sSide .foot{margin-top:auto;display:grid;gap:2px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
+#sSide .eu{display:flex;align-items:center;gap:10px;padding:8px 12px;font-weight:700;color:#fff}
+#sSide .eu i{width:34px;height:34px;border-radius:50%;background:#2a5bd7;display:grid;place-items:center;font-style:normal;font-size:13px;flex:none}
+body.so-login{padding:0}
+body.so-login .app,body.so-login #sSide,body.so-login #sTop{display:none!important}
+body.so-login #login{display:grid;min-height:100vh;place-items:center;padding:20px 14px}
+#login .lgc{width:100%;max-width:440px;padding:26px 22px;display:grid;gap:16px}
+#login .brand{color:var(--ink);justify-content:center;text-align:left}
+#login .brand small{color:var(--mute);opacity:1}
+#lgBody .card{border:0;box-shadow:none;padding:0}
+#lgList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:46vh;overflow-y:auto;padding:2px}
+#lgList button{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-weight:700;font-size:15px;text-align:left;padding:0 12px}
+#lgList button:hover{border-color:var(--pri)}
+body.publico{padding-left:0!important}
+body.publico #sSide,body.publico .bar,body.publico #status,body.publico #sTop{display:none!important}
+body.publico #voltaLogin{display:inline-flex;margin-bottom:4px}
+@media(max-width:900px){
+  body.servo{padding-left:0;padding-top:56px}
+  body.servo #sTop{display:flex;position:fixed;inset:0 0 auto 0;height:56px;background:#1d2b53;color:#fff;align-items:center;gap:8px;padding:0 8px;z-index:19}
+  #sTop button{min-width:44px;min-height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;border-radius:10px}
+  body.servo #sSide{transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.3)}
+  body.servo #sSide.open{transform:none}
+  #sVeu.on{display:block;position:fixed;inset:0;background:rgba(8,12,30,.45);z-index:18}
+}
+</style>
+<div id="sTop"><button id="sMenu" aria-label="Abrir menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b id="sTit">Meu painel</b></div>
+<div id="sVeu"></div>
+<aside id="sSide" aria-label="Menu">
+  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.1C1 8.6 3 5 6.6 5c2 0 3.4 1 4.4 2.4C12 6 13.4 5 15.4 5 19 5 21 8.6 19.5 11.9 17.5 16.4 12 21 12 21z"/></svg></div><div>IMW Engenho<small>Escala de servos</small></div></div>
+  <nav>
+    <a href="#inicio" data-sv="inicio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Meu painel</a>
+    <a href="#mes" data-sv="mes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Escala do mês</a>
+    <a href="#programas" data-sv="programas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg>Trilha e cuidado</a>
+  </nav>
+  <div class="foot"><div class="eu"><i id="sAv">?</i><span id="sNome"></span></div><button id="sSair"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h12"/></svg>Sair</button></div>
+</aside>
+<section id="login" aria-label="Entrar"><div class="card lgc">
+  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.1C1 8.6 3 5 6.6 5c2 0 3.4 1 4.4 2.4C12 6 13.4 5 15.4 5 19 5 21 8.6 19.5 11.9 17.5 16.4 12 21 12 21z"/></svg></div><div>IMW Engenho<small>Escala de servos 2027</small></div></div>
+  <div id="lgBody"></div>
+  <p class="note" style="text-align:center"><a class="lk" href="#programas">Conheça a Trilha do Recomeço e o Núcleo de cuidado</a></p>
+</div></section>
 <div class="app">
 
 <style>
@@ -188,7 +243,7 @@ details.more summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--p
 .etp .info b{color:var(--ink)}
 .etp .breve{color:var(--mute);font-style:italic}
 </style>
-<main id="v-programas" hidden><div class="prg" id="prg"></div></main>
+<main id="v-programas" hidden><a id="voltaLogin" class="btn" href="#inicio">‹ Entrar na escala</a><div class="prg" id="prg"></div></main>
 
 <!-- ============ ENVIAR ============ -->
 <style>
@@ -889,8 +944,25 @@ function renderProgramas(){
 }
 
 /* ---------- render geral ---------- */
+function renderLogin(){
+  const b = $('lgBody');
+  if (pinPend){ const k = pinPend.nome + '|' + pinPend.etapa; if (b.dataset.k === k && ($('pinF') || pinPend.etapa !== 'entrar' && pinPend.etapa !== 'criar')) return; b.dataset.k = k; b.innerHTML = cardPin(); ligaPin(); return; }
+  b.dataset.k = '';
+  if (!$('lgFind')) b.innerHTML = `<div style="display:grid;gap:10px"><h2 style="font-size:20px">Quem é você?</h2><p class="note">Escolha seu nome${PIN_URL ? ' e depois digite seu PIN' : ''}. Este aparelho vai lembrar.</p>
+    <input class="find" id="lgFind" type="search" placeholder="Digite para filtrar" aria-label="Filtrar nomes" autocomplete="off"><div id="lgList"></div></div>`;
+  const q = base($('lgFind').value), ns = (PIN_URL && pessoas.length ? pessoas : nomesConhecidos()).filter(n => !q || base(n).includes(q));
+  $('lgList').innerHTML = ns.length ? ns.map(n => `<button data-lg="${esc(n)}">${esc(semTit(n))}</button>`).join('') : `<p class="note">${pessoas.length || dados.size ? 'Nenhum nome encontrado.' : 'Carregando os nomes…'}</p>`;
+}
 function render(){
   usaMes(state.m);
+  const servo = !ADMIN, logado = !!state.eu, so = servo && !logado && state.v !== 'programas';
+  document.body.classList.toggle('servo', servo);
+  document.body.classList.toggle('so-login', so);
+  document.body.classList.toggle('publico', servo && !logado && state.v === 'programas');
+  if (servo){ for (const a of document.querySelectorAll('#sSide [data-sv]')) a.dataset.sv === state.v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    $('sTit').textContent = { inicio: 'Meu painel', mes: 'Escala do mês', programas: 'Trilha e cuidado' }[state.v] || '';
+    $('sAv').textContent = logado ? iniciais(state.eu) : '?'; $('sNome').textContent = logado ? semTit(state.eu) : ''; }
+  if (so){ renderLogin(); return; }
   renderTopo();
   if (state.v === 'inicio') renderInicio();
   if (state.v === 'mes') renderMes();
@@ -902,6 +974,16 @@ function rota(){ const v = location.hash.slice(1); if (v.startsWith('g-')) retur
 
 /* ---------- eventos ---------- */
 addEventListener('hashchange', rota);
+const fechaMenu = () => { $('sSide').classList.remove('open'); $('sVeu').classList.remove('on'); };
+$('sMenu').onclick = () => { $('sSide').classList.add('open'); $('sVeu').classList.add('on'); };
+$('sVeu').onclick = fechaMenu;
+$('sSide').addEventListener('click', e => { if (e.target.closest('a')) fechaMenu(); });
+$('sSair').onclick = () => { state.eu = ''; savePrefs(); pinPend = null; fechaMenu(); location.hash = 'inicio'; render(); };
+$('login').addEventListener('input', e => { if (e.target.id === 'lgFind') renderLogin(); });
+$('login').addEventListener('click', e => { const b = e.target.closest('[data-lg]');
+  if (b){ if (PIN_URL) iniciarPin(b.dataset.lg); else { state.eu = b.dataset.lg; savePrefs(); render(); } return; }
+  if (e.target.closest('[data-pin-sair]')){ pinPend = null; render(); }
+  if (e.target.closest('[data-pin-de-novo]')) iniciarPin(pinPend.nome); });
 $('prev').onclick = () => { if (state.m > 0) irMes(state.m - 1); };
 $('next').onclick = () => { if (state.m < 11) irMes(state.m + 1); };
 document.addEventListener('click', e => { if (e.target.closest('#reload,[data-reload]')){ dados.clear(); irMes(state.m, true); toast('Escala atualizada.'); } });
