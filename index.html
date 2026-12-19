@@ -48,7 +48,7 @@ svg{flex:none}
 .who p{margin:2px 0 0;color:var(--mute);font-size:15px}
 .adm-b{display:inline-block;background:var(--ok-s);color:var(--ok);font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;margin-right:8px}
 #modo{margin-top:4px}
-.tiles.vis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles.vis{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ro{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 [hidden]{display:none!important}
 .who button{border:0;background:none;padding:0;color:var(--pri);font-weight:700;font-size:14px;min-height:28px}
@@ -56,7 +56,8 @@ svg{flex:none}
 .mnav button{min-width:40px;min-height:40px;border:0;background:none;border-radius:10px;font-size:20px;font-weight:700}
 .mnav button:hover{background:var(--card)}
 .mnav b{min-width:84px;text-align:center;font-size:15px}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media(max-width:620px){.tiles:not(.vis){grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tile{display:grid;justify-items:center;gap:6px;padding:14px 6px;border-radius:18px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh);font-weight:700;font-size:14px;min-height:84px;align-content:center}
 .tile{color:var(--ink);text-decoration:none;text-align:center;line-height:1.2}
 .tile svg{color:var(--c)}
@@ -72,6 +73,7 @@ svg{flex:none}
 <nav class="tiles" id="tiles" aria-label="Seções">
   <a class="tile" href="#inicio" data-v="inicio" style="--c:#1d2b53"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Meu painel</a>
   <a class="tile" href="#mes" data-v="mes" style="--c:#0e8a8c"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Escala do mês</a>
+  <a class="tile" href="#programas" data-v="programas" style="--c:#7c4dc4"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>Trilha e cuidado</a>
   <a class="tile" href="#enviar" data-v="enviar" data-adm style="--c:#16a34a"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>Enviar</a>
   <a class="tile" id="planilha" href="#" target="_blank" rel="noopener" data-adm style="--c:#1d2b53"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Editar planilha</a>
 </nav>
@@ -166,6 +168,27 @@ details.more summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--p
   <input class="find" id="busca" type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa" autocomplete="off" style="margin-top:12px">
   <div class="list" id="mlist"></div>
 </main>
+
+<!-- ============ TRILHA E CUIDADO (público) ============ -->
+<style>
+.prg{display:grid;gap:16px}
+.prg-h{padding:22px;display:grid;gap:8px;background:var(--pri);color:#fff;border-color:var(--pri)}
+.prg-h h2{font-size:24px;font-weight:800}
+.prg-h p{margin:0;color:#d5dbef;font-size:15.5px}
+.prg-h.cu{background:#0e8a8c;border-color:#0e8a8c}
+.prg-h.cu p{color:#e2f5f5}
+.etp{list-style:none;margin:0;padding:0 0 0 34px;display:grid;gap:12px;position:relative}
+.etp::before{content:"";position:absolute;left:13px;top:14px;bottom:14px;width:2px;background:var(--line)}
+.etp>li{position:relative}
+.etp .nb{position:absolute;left:-34px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--pri);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
+.etp .card{padding:16px 18px;display:grid;gap:6px}
+.etp h3{font-size:18px;font-weight:800}
+.etp p{margin:0;font-size:15px}
+.etp .info{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.etp .info b{color:var(--ink)}
+.etp .breve{color:var(--mute);font-style:italic}
+</style>
+<main id="v-programas" hidden><div class="prg" id="prg"></div></main>
 
 <!-- ============ ENVIAR ============ -->
 <style>
@@ -432,7 +455,7 @@ function renderTopo(){
   }
   $('tiles').classList.toggle('vis', !ADMIN);
   $('modo').hidden = !ADMIN;
-  for (const v of ['inicio','mes','enviar']) $('v-'+v).hidden = v !== state.v;
+  for (const v of ['inicio','mes','enviar','programas']) $('v-'+v).hidden = v !== state.v;
   $('status').innerHTML = erro === 'privada' ? 'A planilha ainda não está liberada para leitura por link.'
     : erro === 'rede' ? 'Sem conexão com a planilha. Tente de novo em instantes.'
     : erro === 'offline' ? 'Sem conexão: mostrando a última versão salva neste aparelho.'
@@ -794,6 +817,37 @@ function quadro(list, areas){
 
 function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
 
+/* ---------- trilha do recomeço e núcleo de cuidado (aba "Programas") ---------- */
+let programas = null, progErro = false;
+async function carregaProgramas(){
+  try {
+    const rows = await lerAba('Programas');
+    const cab = (rows[0] || []).map(fold);
+    if (cab[0] !== 'programa') throw new Error('sem aba');
+    const ix = n => cab.findIndex(c => c.startsWith(n));
+    const I = { p: 0, e: ix('etapa'), o: ix('ordem'), d: ix('descri'), dt: ix('proximas'), h: ix('horario'), l: ix('local'), c: ix('como'), w: ix('whatsapp') };
+    const g = k => r => String(I[k] >= 0 ? r[I[k]] ?? '' : '').trim();
+    programas = rows.slice(1).filter(r => String(r[0] || '').trim()).map(r => ({ prog: g('p')(r), etapa: g('e')(r), ordem: +g('o')(r) || 0, desc: g('d')(r), datas: g('dt')(r), hora: g('h')(r), local: g('l')(r), como: g('c')(r), zap: g('w')(r) }));
+    progErro = false;
+  } catch { programas = programas || []; progErro = true; }
+}
+const zapLink = (n, t) => { let d = String(n || '').replace(/\D/g, ''); if (!d) return ''; if (d.length <= 11) d = '55' + d; return `https://wa.me/${d}?text=${encodeURIComponent(t)}`; };
+function renderProgramas(){
+  const el = $('prg');
+  if (!programas){ el.innerHTML = '<div class="card pick"><p class="note">Carregando…</p></div>'; carregaProgramas().then(() => { if (state.v === 'programas') renderProgramas(); }); return; }
+  if (!programas.length){ el.innerHTML = `<div class="card pick"><h2>Em breve</h2><p class="note">${progErro ? 'Não consegui carregar agora. Tente de novo em instantes.' : 'As informações da Trilha do Recomeço e do Núcleo de cuidado ainda não foram publicadas.'}</p></div>`; return; }
+  const nomes = [...new Set(programas.map(p => p.prog))];
+  el.innerHTML = nomes.map(n => {
+    const l = programas.filter(p => p.prog === n), intro = l.find(p => !p.etapa) || {}, et = l.filter(p => p.etapa).sort((a, b) => a.ordem - b.ordem);
+    const cu = fold(n).includes('cuidado');
+    return `<section class="prg"><div class="card prg-h${cu ? ' cu' : ''}"><h2>${esc(n)}</h2>${intro.desc ? `<p>${esc(intro.desc)}</p>` : ''}</div>
+      <ol class="etp">${et.map((p, i) => { const w = zapLink(p.zap || intro.zap, `Olá! Quero saber mais sobre ${p.etapa} (${n}).`);
+        return `<li><span class="nb" style="${cu ? 'background:#0e8a8c' : ''}">${cu ? '♥' : i + 1}</span><div class="card"><h3>${esc(p.etapa)}</h3>${p.desc ? `<p>${esc(p.desc)}</p>` : '<p class="breve">Em breve.</p>'}
+          ${p.datas || p.hora || p.local ? `<div class="info">${p.datas ? `<span><b>Datas:</b> ${esc(p.datas)}</span>` : ''}${p.hora ? `<span><b>Horário:</b> ${esc(p.hora)}</span>` : ''}${p.local ? `<span><b>Local:</b> ${esc(p.local)}</span>` : ''}</div>` : ''}
+          ${p.como ? `<p class="note"><b>Como participar:</b> ${esc(p.como)}</p>` : ''}${w ? `<div><a class="btn zap" href="${w}" target="_blank" rel="noopener">Falar no WhatsApp</a></div>` : ''}</div></li>`; }).join('')}</ol></section>`;
+  }).join('');
+}
+
 /* ---------- render geral ---------- */
 function render(){
   usaMes(state.m);
@@ -801,9 +855,10 @@ function render(){
   if (state.v === 'inicio') renderInicio();
   if (state.v === 'mes') renderMes();
   if (state.v === 'enviar') renderEnviar();
+  if (state.v === 'programas') renderProgramas();
 }
 async function irMes(m, force){ state.m = m; render(); await carregaMes(m, force); if (state.m === m) render(); }
-function rota(){ const v = location.hash.slice(1); if (v.startsWith('g-')) return; state.v = ['inicio','mes','enviar'].includes(v) ? v : 'inicio'; render(); }
+function rota(){ const v = location.hash.slice(1); if (v.startsWith('g-')) return; state.v = ['inicio','mes','enviar','programas'].includes(v) ? v : 'inicio'; render(); }
 
 /* ---------- eventos ---------- */
 addEventListener('hashchange', rota);

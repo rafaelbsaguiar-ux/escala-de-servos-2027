@@ -83,7 +83,19 @@ const TABS = {
     ['data','Data',['data']], ['nome','Nome',['nome']], ['pedido','Pedido',['pedido']], ['area','Área',['area']], ['sit','Situação',['situacao','status']] ] },
   fin: { titulo: 'Financeiro', cols: [
     ['data','Data',['data']], ['tipo','Tipo',['tipo']], ['cat','Categoria',['categoria']], ['desc','Descrição',['descricao']],
-    ['valor','Valor',['valor']], ['forma','Forma de pagamento',['forma']] ] }
+    ['valor','Valor',['valor']], ['forma','Forma de pagamento',['forma']] ] },
+  freq: { titulo: 'Frequência', cols: [
+    ['data','Data',['data']], ['culto','Culto',['culto']], ['pres','Presentes',['presentes','total']], ['vis','Visitantes',['visitantes']],
+    ['cri','Crianças',['criancas']], ['obs','Observações',['observ','obs']] ] },
+  trilha: { titulo: 'Trilha do Recomeço', cols: [
+    ['nome','Nome',['nome']], ['whats','WhatsApp',['whatsapp','celular','telefone']], ['origem','Origem',['origem']], ['fase','Fase',['fase','etapa']],
+    ['sit','Situação',['situacao','status']], ['inicio','Início',['inicio','data']], ['resp','Responsável',['responsavel']], ['obs','Observações',['observ','obs']] ] },
+  cuidado: { titulo: 'Núcleo de cuidado', cols: [
+    ['nome','Nome',['nome']], ['whats','WhatsApp',['whatsapp','celular','telefone']], ['end','Endereço',['endereco']], ['motivo','Motivo',['motivo']],
+    ['prio','Prioridade',['prioridade']], ['resp','Responsável',['responsavel']], ['sit','Situação',['situacao','status']], ['inicio','Início',['inicio','data']], ['obs','Observações',['observ','obs']] ] },
+  visitas: { titulo: 'Visitas', cols: [
+    ['data','Data',['data']], ['hora','Horário',['horario','hora']], ['pessoa','Pessoa',['pessoa','nome']], ['tipo','Tipo',['tipo']],
+    ['end','Endereço',['endereco']], ['resp','Responsável',['responsavel','quem vai']], ['sit','Situação',['situacao','status']], ['anot','Anotações',['anotac','observ']] ] }
 };
 
 /* ---------- camada de dados (Google ou demonstração) ---------- */
@@ -165,6 +177,25 @@ function demoStore(){
       [d(20,mm,yy),'Saída','Manutenção','Reparos e limpeza',Math.round(700*f*f),'Pix'],
       [d(25,mm,yy),'Saída','Missões','Envio para missionário',600,'Transferência']);
   }
+  S['Frequência'] = [TABS.freq.cols.map(c => c[1])];
+  for (let k = 1; k < 120; k++){ const x = new Date(hoje); x.setDate(x.getDate() - k); if (x.getFullYear() !== y) break;
+    if (x.getDay() === 0) S['Frequência'].push([fmtD(x), 'Domingo - Celebração', 120 + (k * 7) % 31, 2 + k % 5, 25 + k % 9, '']);
+    if (x.getDay() === 3) S['Frequência'].push([fmtD(x), 'Quarta', 55 + (k * 5) % 17, k % 3, 8 + k % 4, '']); }
+  S['Trilha do Recomeço'] = [TABS.trilha.cols.map(c => c[1]),
+    ['Juliana Freitas','(11) 99876-5432','Visitante','Café de boas-vindas','Convidado',d(Math.max(1, hoje.getDate()-5)),'Ana Paula Souza',''],
+    ['Roberto Dias','(11) 91234-0000','Visitante','Primeiros passos','Participando',d(5,(m+11)%12, m ? y : y-1),'Carla Mendes',''],
+    ['Diego Alves','(11) 95555-4444','Membro','Primeiros passos','Participando',d(1),'',''],
+    ['Fábio Nunes','(11) 93333-6666','Membro','Oficina da alma','Concluiu',d(1, (m+10)%12, m > 1 ? y : y-1),'','']];
+  S['Núcleo de cuidado'] = [TABS.cuidado.cols.map(c => c[1]),
+    ['Dona Maria Aparecida','(11) 98000-1111','Rua das Acácias, 45','Idosa, mora sozinha','Alta','Carla Mendes','Em acompanhamento',d(2),''],
+    ['Elaine Rocha','(11) 94444-5555','','Afastada da igreja','Média','Ana Paula Souza','Em acompanhamento',d(1),''],
+    ['Família Prado','(11) 91111-8888','Av. Central, 900','Luto','Alta','Bruno Lima','Em acompanhamento',d(Math.max(1, hoje.getDate()-4)),'']];
+  const vd = k => { const x = new Date(hoje); x.setDate(x.getDate() + k); return fmtD(x); };
+  S['Visitas'] = [TABS.visitas.cols.map(c => c[1]),
+    [vd(2),'15:00','Dona Maria Aparecida','Visita','Rua das Acácias, 45','Carla Mendes','Agendada',''],
+    [vd(4),'19:30','Família Prado','Visita','Av. Central, 900','Bruno Lima, Fábio Nunes','Agendada',''],
+    [vd(-1),'10:00','Elaine Rocha','Ligação','','Ana Paula Souza','Agendada',''],
+    [vd(-6),'16:00','Família Prado','Visita','Av. Central, 900','Bruno Lima','Realizada','Oramos com a família']];
   return S;
 }
 const demo = {
@@ -293,11 +324,15 @@ const IC = {
   planilha: I('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/>'),
   menu: I('<path d="M4 6h16M4 12h16M4 18h16"/>'),
   print: I('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'),
+  freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
+  trilha: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
+  cuidado: I('<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8L14.4 13"/><path d="m2 15 6 6"/>'),
   ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
 };
 const NAV = [
-  ['g-painel','Painel',IC.painel], ['inicio','Escalas',IC.escala], ['g-membros','Membresia',IC.membros], ['g-aniver','Aniversariantes',IC.bolo],
-  ['g-amigos','Amigos do coração',IC.coracao], ['g-oracao','Pedidos de oração',IC.oracao], ['g-fin','Financeiro',IC.fin], ['g-agenda','Agenda',IC.agenda]
+  ['g-painel','Painel',IC.painel], ['inicio','Escalas',IC.escala], ['g-freq','Frequência',IC.freq], ['g-membros','Membresia',IC.membros], ['g-aniver','Aniversariantes',IC.bolo],
+  ['g-amigos','Amigos do coração',IC.coracao], ['g-trilha','Trilha do Recomeço',IC.trilha], ['g-cuidado','Núcleo de cuidado',IC.cuidado],
+  ['g-oracao','Pedidos de oração',IC.oracao], ['g-fin','Financeiro',IC.fin], ['g-agenda','Agenda',IC.agenda]
 ];
 
 /* ---------- estilos ---------- */
@@ -423,6 +458,15 @@ body:not(.gv) #gApp{display:none}
 .ano ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13.5px}
 .ano li{display:flex;gap:8px}
 .ano li b{width:30px;flex:none;color:var(--mute);font-variant-numeric:tabular-nums}
+.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:1100px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.kanban{grid-template-columns:1fr}}
+.kb{padding:14px;background:var(--soft)}
+.kb>h2{font-size:15.5px}
+.fn{width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+.kc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:8px;display:grid;gap:2px}
+.kc small{color:var(--mute);font-size:13px}
+.kc .bl,.kc .bz{min-height:36px;padding:0 10px;font-size:13px}
 .login{max-width:520px;margin:40px auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:30px 24px}
 .login h1{font-size:24px;font-weight:800}
 .login p{color:var(--mute);margin:0}
@@ -507,6 +551,7 @@ function campo(f, v){
     return `<fieldset><legend>${lbl}</legend><div class="ops">${[...f.o, ...extra].map(o => `<label><input type="checkbox" name="${f.k}" value="${esc(o)}"${sel.includes(fold(o)) ? ' checked' : ''}>${esc(o)}</label>`).join('')}</div></fieldset>`; }
   if (f.t === 'area') return `<label for="${id}">${lbl}<textarea id="${id}" name="${f.k}">${esc(val)}</textarea></label>`;
   if (f.t === 'date') return `<label for="${id}">${lbl}<input id="${id}" name="${f.k}" type="date" value="${isoD(toDate(val))}"${f.req ? ' required' : ''}></label>`;
+  if (f.t === 'num') return `<label for="${id}">${lbl}<input id="${id}" name="${f.k}" type="number" inputmode="numeric" step="1" min="0" value="${val === '' ? '' : toNum(val)}"${f.req ? ' required' : ''}></label>`;
   if (f.t === 'money') return `<label for="${id}">${lbl}<input id="${id}" name="${f.k}" type="number" inputmode="decimal" step="0.01" min="0" value="${val === '' ? '' : toNum(val)}"${f.req ? ' required' : ''}></label>`;
   return `<label for="${id}">${lbl}<input id="${id}" name="${f.k}" type="${f.t || 'text'}" value="${esc(val)}"${f.req ? ' required' : ''}${f.t === 'tel' ? ' inputmode="tel" placeholder="(11) 90000-0000"' : ''}${f.list ? ` list="${id}_l"` : ''}>${f.list ? `<datalist id="${id}_l">${f.list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}</label>`;
 }
@@ -522,6 +567,7 @@ function formulario({ titulo, campos, valores = {}, onSalvar, onApagar, nota }){
       if (f.t === 'checks') o[f.k] = fd.getAll(f.k).join(', ');
       else if (f.t === 'date'){ const v = fd.get(f.k); o[f.k] = v ? fmtD(toDate(v)) : ''; }
       else if (f.t === 'money') o[f.k] = Math.round(toNum(fd.get(f.k)) * 100) / 100;
+      else if (f.t === 'num'){ const v = String(fd.get(f.k) ?? '').trim(); o[f.k] = v === '' ? '' : Math.round(toNum(v)); }
       else o[f.k] = String(fd.get(f.k) ?? '').trim();
     }
     for (const f of campos) if (f.req && (o[f.k] === '' || o[f.k] === 0)){ toast(`Preencha: ${f.l}.`); return; }
@@ -684,6 +730,11 @@ async function telaPainel(){
       <a class="bl" href="#g-amigos" style="margin-top:8px">Acompanhar visitantes</a></section>
     <section class="gcard"><h2>${IC.agenda}Próximos eventos</h2><div id="pEv" class="evl"><p class="vazio">Carregando a agenda…</p></div><a class="bl" href="#g-agenda" style="margin-top:8px">Abrir agenda</a></section>
   </div>
+  <div class="g2">
+    <section class="gcard"><h2>${IC.trilha}Trilha do Recomeço</h2><div class="barras">${FASES.map((f, i) => { const n = (db.abas.trilha || []).filter(r => faseIdx(r) === i && sitTrilha(r) !== 'Concluiu').length; const mxT = Math.max(1, ...FASES.map((_, j) => (db.abas.trilha || []).filter(r => faseIdx(r) === j && sitTrilha(r) !== 'Concluiu').length)); return `<div class="barra" style="--w:${n / mxT * 100}%;--c:#2a5bd7"><span>${esc(f)}</span><b>${n}</b><i></i></div>`; }).join('')}</div><a class="bl" href="#g-trilha" style="margin-top:12px">Abrir trilha</a></section>
+    <section class="gcard"><h2>${IC.cuidado}Próximas visitas do Núcleo</h2>${(() => { const pv = (db.abas.visitas || []).filter(r => fold(r.sit || 'agendada') === 'agendada').sort((a, b) => (dataHora(a) || 0) - (dataHora(b) || 0)).slice(0, 4);
+      return pv.length ? pv.map(r => { const d = dataHora(r); return `<div class="li"><div class="tx"><b>${esc(r.tipo || 'Visita')}: ${esc(r.pessoa)}</b><small>${d ? `${DIAS[d.getDay()]}, ${fmtD(d).slice(0,5)}` : ''}${r.hora ? ' · ' + esc(r.hora) : ''}${r.resp ? ' · ' + esc(r.resp) : ''}${d && d < hoje ? ' · <strong style="color:var(--warn)">atrasada</strong>' : ''}</small></div></div>`; }).join('') : '<p class="vazio">Nenhuma visita agendada.</p>'; })()}<a class="bl" href="#g-cuidado" style="margin-top:8px">Abrir Núcleo de cuidado</a></section>
+  </div>
   <section class="gcard"><h2>${IC.oracao}Pedidos de oração por área<span class="n">${orando.length} pedidos ativos + necessidades dos cartões</span></h2>
     ${areas.length ? `<div class="barras">${areas.map(([a, n]) => `<div class="barra" style="--w:${n / maxA * 100}%;--c:#2a5bd7"><span>${esc(a)}</span><b>${n}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhum pedido ainda.</p>'}
     <a class="bl" href="#g-oracao" style="margin-top:12px">Ver pedidos</a></section>`;
@@ -819,6 +870,131 @@ function grafico(serie){
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 12 meses">${g}</svg>`;
 }
 
+/* ---------- FREQUÊNCIA, TRILHA DO RECOMEÇO, NÚCLEO DE CUIDADO ---------- */
+const grupoCulto = r => { const f = fold(r.culto), d = toDate(r.data); if (f.includes('quarta') || d?.getDay() === 3) return 'Quarta'; if (f.includes('domingo') || f.includes('celebra') || f.includes('ceia') || d?.getDay() === 0) return 'Domingo'; return 'Outros'; };
+const media = a => a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : 0;
+
+function formFreq(r){
+  const d = hoje.getDay();
+  formulario({ titulo: r ? 'Editar registro' : 'Registrar culto', valores: r || { data: fmtD(hoje), culto: d === 3 ? 'Quarta' : 'Domingo - Celebração' },
+    campos: [ { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'culto', l: 'Culto', list: ['Domingo - Celebração', 'Quarta', 'Ceia', 'Evento especial'], meia: 1 },
+      { k: 'pres', l: 'Presentes (total)', t: 'num', req: 1, meia: 1 }, { k: 'vis', l: 'Visitantes', t: 'num', meia: 1 },
+      { k: 'cri', l: 'Crianças', t: 'num', meia: 1 }, { k: 'obs', l: 'Observações', t: 'area' } ],
+    onSalvar: async o => { await salvar('freq', r, o); toast('Frequência registrada.'); }, onApagar: r && apagarReg(r) });
+}
+function telaFreq(){
+  const y = st.y, l = (db.abas.freq || []).filter(r => toDate(r.data)?.getFullYear() === y).sort((a, b) => toDate(b.data) - toDate(a.data));
+  const dom = l.filter(r => grupoCulto(r) === 'Domingo'), qua = l.filter(r => grupoCulto(r) === 'Quarta');
+  const ult = l[0], totVis = l.reduce((s, r) => s + toNum(r.vis), 0);
+  const serie = MESES.map((_, m) => { const lm = l.filter(r => toDate(r.data).getMonth() === m);
+    return { m, d: media(lm.filter(r => grupoCulto(r) === 'Domingo').map(r => toNum(r.pres))), q: media(lm.filter(r => grupoCulto(r) === 'Quarta').map(r => toNum(r.pres))), v: lm.reduce((s, r) => s + toNum(r.vis), 0), n: lm.length }; });
+  app().innerHTML = cab('Frequência dos cultos', `${l.length} cultos registrados em ${y}`, `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div><button class="btn pri" data-novo="freq">${IC.mais}Registrar culto</button>`) + avisoAbas() + `
+  <div class="kpis">
+    <div class="kpi"><span>Média aos domingos</span><b>${media(dom.map(r => toNum(r.pres)))}</b><small>${dom.length} cultos</small></div>
+    <div class="kpi"><span>Média às quartas</span><b>${media(qua.map(r => toNum(r.pres)))}</b><small>${qua.length} cultos</small></div>
+    <div class="kpi"><span>Visitantes no ano</span><b>${totVis}</b><small>contados nos cultos</small></div>
+    <div class="kpi"><span>Último culto</span><b>${ult ? toNum(ult.pres) : '—'}</b><small>${ult ? `${fmtD(toDate(ult.data)).slice(0,5)} · ${esc(ult.culto || grupoCulto(ult))}` : 'nenhum registro'}</small></div>
+  </div>
+  <section class="gcard"><h2>Média de presentes por mês</h2><div class="lg"><span><i style="--c:#2a5bd7"></i>Domingo</span><span><i style="--c:#e07b39"></i>Quarta</span></div><div class="chart" id="frChart">${graficoFreq(serie)}<div class="tip" id="frTip"></div></div></section>
+  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Culto</th><th class="num">Presentes</th><th class="num">Visitantes</th><th class="num hm">Crianças</th><th class="hm">Observações</th></tr></thead><tbody>
+    ${l.length ? l.map(r => `<tr data-ed="freq:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data))}</td><td class="nm">${esc(r.culto || grupoCulto(r))}</td><td class="num">${toNum(r.pres)}</td><td class="num">${toNum(r.vis)}</td><td class="num hm">${r.cri === '' ? '—' : toNum(r.cri)}</td><td class="hm">${esc(r.obs)}</td></tr>`).join('')
+    : `<tr><td colspan="6" class="vazio" style="text-align:center;padding:30px">Nenhum culto registrado em ${y}. Toque em “Registrar culto” depois de cada culto.</td></tr>`}
+  </tbody></table></div></section>`;
+  const ch = $('frChart'), tip = $('frTip');
+  ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = serie[+g.dataset.i], b = ch.getBoundingClientRect();
+    tip.innerHTML = `<b>${MESES[s.m]} ${y}</b><br>Domingo: ${s.d || '—'}<br>Quarta: ${s.q || '—'}<br>Visitantes: ${s.v}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 80), b.width - 80) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
+  ch.onpointerleave = () => tip.classList.remove('on');
+}
+function graficoFreq(serie){
+  const W = 760, H = 220, L = 40, B = 26, T = 8, pw = (W - L) / 12, bw = Math.min(16, pw / 2 - 4);
+  const mx = Math.max(10, ...serie.map(s => Math.max(s.d, s.q)));
+  const passo = [5, 10, 20, 25, 50, 100, 200, 250, 500].find(p => mx / p <= 4) || Math.ceil(mx / 4);
+  const topo = Math.ceil(mx / passo) * passo, yv = v => T + (H - B - T) * (1 - v / topo);
+  const bar = (x, v, c) => { if (v <= 0) return ''; const y0 = yv(v), h = H - B - y0, r = Math.min(4, h); return `<path d="M${x},${H - B} V${y0 + r} q0,-${r} ${r},-${r} h${bw - 2*r} q${r},0 ${r},${r} V${H - B} Z" fill="${c}"/>`; };
+  let g = '';
+  for (let v = 0; v <= topo; v += passo) g += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="#eee5dc"/><text x="${L - 8}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="#6b6f80">${v}</text>`;
+  serie.forEach((s, i) => { const cx = L + pw * i + pw / 2;
+    g += `<g data-i="${i}"><rect x="${L + pw * i}" y="${T}" width="${pw}" height="${H - T}" fill="transparent"/>${bar(cx - bw - 1, s.d, '#2a5bd7')}${bar(cx + 1, s.q, '#e07b39')}<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#6b6f80">${MESES[s.m].slice(0,3)}</text></g>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Média de presentes por mês, domingos e quartas">${g}</svg>`;
+}
+
+/* TRILHA DO RECOMEÇO */
+const FASES = ['Café de boas-vindas', 'Primeiros passos', 'Oficina da alma', '4ª fase (a definir)'];
+const faseIdx = r => { const f = fold(r.fase); const i = FASES.findIndex(x => fold(x) === f || f.startsWith(fold(x).slice(0, 6))); return i < 0 ? 0 : i; };
+const sitTrilha = r => ['Convidado', 'Participando', 'Concluiu'].find(s => fold(s) === fold(r.sit)) || 'Convidado';
+const msgTrilha = (n, i) => `Olá, ${primeiro(n)}! Aqui é da ${cfg('IGREJA') || 'igreja'}. ` + [
+  'Queremos te convidar para o nosso Café de boas-vindas, um momento para você conhecer os pastores e a nossa família. Posso te passar a data?',
+  'Queremos te convidar para o Primeiros passos, nossas aulas de discipulado. Posso te passar as datas?',
+  'Queremos te convidar para a Oficina da alma, encontros de cuidado e restauração. Posso te passar as datas?',
+  `Queremos te convidar para a próxima etapa da Trilha do Recomeço. Posso te passar as datas?`][i];
+function formTrilha(r, pre){
+  formulario({ titulo: r ? 'Editar participante' : 'Adicionar à Trilha do Recomeço', valores: r || pre || { fase: FASES[0], sit: 'Convidado', origem: 'Visitante', inicio: fmtD(hoje) },
+    campos: [ { k: 'nome', l: 'Nome', req: 1, list: [...nomesMembros(), ...(db.abas.amigos || []).map(a => String(a.nome))] }, { k: 'whats', l: 'WhatsApp', t: 'tel', meia: 1 }, { k: 'origem', l: 'Origem', t: 'select', o: ['Visitante', 'Membro'], meia: 1 },
+      { k: 'fase', l: 'Fase', t: 'select', o: FASES, meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: ['Convidado', 'Participando', 'Concluiu'], meia: 1 },
+      { k: 'inicio', l: 'Início', t: 'date', meia: 1 }, { k: 'resp', l: 'Responsável', list: nomesMembros(), meia: 1 }, { k: 'obs', l: 'Observações', t: 'area' } ],
+    onSalvar: async o => { await salvar('trilha', r, o); toast(r ? 'Participante atualizado.' : 'Adicionado à trilha.'); }, onApagar: r && apagarReg(r) });
+}
+function telaTrilha(){
+  const tr = db.abas.trilha || [];
+  const naTrilha = new Set(tr.map(r => fold(r.nome)));
+  const pend = (db.abas.amigos || []).filter(a => sitAmigo(a) !== 'Virou membro' && a.nome && !naTrilha.has(fold(a.nome)));
+  app().innerHTML = cab('Trilha do Recomeço', `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `<a class="btn" href="#programas">Página pública</a><button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`) + avisoAbas() + `
+  ${pend.length ? `<section class="gcard"><h2>${IC.coracao}Visitantes ainda não convidados para o café<span class="n">${pend.length}</span></h2>${pend.slice(0, 8).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.nome))}</span><div class="tx"><b>${esc(a.nome)}</b><small>Visitou em ${fmtD(toDate(a.data)) || '—'} · ${esc(sitAmigo(a))}</small></div>${lnk(zap(a.whats, msgTrilha(a.nome, 0)), 'Convite')}<button class="bl" data-conv="${esc(a._aba)}:${a._linha}">Marcar convidado</button></div>`).join('')}${pend.length > 8 ? `<p class="note" style="margin-top:8px">+ ${pend.length - 8} visitantes</p>` : ''}</section>` : ''}
+  <div class="kanban">${FASES.map((f, i) => { const l = tr.filter(r => faseIdx(r) === i).sort((a, b) => ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(a)) - ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(b)));
+    return `<section class="gcard kb"><h2><span class="fn">${i + 1}</span>${esc(f)}<span class="n">${l.length}</span></h2>${l.length ? l.map(r => { const s = sitTrilha(r);
+      return `<article class="kc"><div class="row" style="justify-content:space-between;gap:6px"><b>${esc(r.nome)}</b><span class="tag ${{ Convidado: 'am', Participando: 'az', Concluiu: 'ok' }[s]}">${s}</span></div><small>${esc(r.origem || 'Visitante')}${r.resp ? ' · ' + esc(r.resp) : ''}</small>
+      <div class="row" style="margin-top:8px;gap:6px">${s !== 'Participando' && s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Participando">Participando</button>` : ''}${s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Concluiu">Concluiu</button>` : (i < FASES.length - 1 ? `<button class="btn pri" style="min-height:40px" data-tav="${esc(r._aba)}:${r._linha}">Próxima fase ›</button>` : '')}${lnk(zap(r.whats, msgTrilha(r.nome, i)), '', 'bz')}<button class="bl" data-ed="trilha:${esc(r._aba)}:${r._linha}">Editar</button></div></article>`; }).join('') : '<p class="vazio">Ninguém nesta fase.</p>'}</section>`; }).join('')}</div>
+  <p class="note">A 4ª fase ainda está sem nome. Quando definir, troque o nome na lista da aba “Trilha do Recomeço” e na aba “Programas” da planilha da escala.</p>`;
+}
+
+/* NÚCLEO DE CUIDADO */
+const PRIO = { alta: 0, media: 1, baixa: 2 };
+const tagPrio = p => `<span class="tag ${{ alta: 'vm', media: 'am', baixa: 'cz' }[fold(p)] || 'cz'}">${esc(p || 'Média')}</span>`;
+const dataHora = r => { const d = toDate(r.data); if (!d) return null; const m = String(r.hora || '').match(/(\d{1,2})[:h](\d{2})?/); if (m) d.setHours(+m[1], +(m[2] || 0)); return d; };
+const linkAgendaVisita = r => { const d = dataHora(r); if (!d) return ''; const f = new Date(d.getTime() + 3600e3), z = x => `${x.getFullYear()}${pad(x.getMonth()+1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`${r.tipo || 'Visita'}: ${r.pessoa}`)}&dates=${z(d)}/${z(f)}&ctz=America/Sao_Paulo&location=${encodeURIComponent(r.end || '')}${cfg('AGENDA_ID') ? '&src=' + encodeURIComponent(cfg('AGENDA_ID')) : ''}`; };
+function formCuidado(r){
+  formulario({ titulo: r ? 'Editar pessoa em cuidado' : 'Nova pessoa no Núcleo de cuidado', valores: r || { prio: 'Média', sit: 'Em acompanhamento', inicio: fmtD(hoje) },
+    campos: [ { k: 'nome', l: 'Nome', req: 1, list: [...nomesMembros(), ...(db.abas.amigos || []).map(a => String(a.nome))] }, { k: 'whats', l: 'WhatsApp', t: 'tel', meia: 1 }, { k: 'prio', l: 'Prioridade', t: 'select', o: ['Alta', 'Média', 'Baixa'], meia: 1 },
+      { k: 'end', l: 'Endereço' }, { k: 'motivo', l: 'Motivo do cuidado', list: ['Luto', 'Doença', 'Hospitalizado', 'Crise familiar', 'Desemprego', 'Afastado da igreja', 'Idoso', 'Gestante / recém-nascido'] },
+      { k: 'resp', l: 'Responsável', list: nomesMembros(), meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: ['Em acompanhamento', 'Concluído'], meia: 1 },
+      { k: 'inicio', l: 'Início', t: 'date', meia: 1 }, { k: 'obs', l: 'Observações (sigilosas)', t: 'area' } ],
+    onSalvar: async o => { await salvar('cuidado', r, o); toast('Salvo.'); }, onApagar: r && apagarReg(r) });
+}
+function formVisita(r, pre){
+  formulario({ titulo: r ? 'Editar visita' : 'Agendar visita', valores: r || pre || { tipo: 'Visita', sit: 'Agendada', data: fmtD(hoje) },
+    campos: [ { k: 'pessoa', l: 'Pessoa', req: 1, list: (db.abas.cuidado || []).map(c => String(c.nome)) }, { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'hora', l: 'Horário', t: 'time', meia: 1 },
+      { k: 'tipo', l: 'Tipo', t: 'select', o: ['Visita', 'Ligação', 'Hospital', 'Oração'], meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: ['Agendada', 'Realizada', 'Cancelada'], meia: 1 },
+      { k: 'end', l: 'Endereço' }, { k: 'resp', l: 'Quem vai', list: nomesMembros() }, { k: 'anot', l: 'Anotações', t: 'area' } ],
+    onSalvar: async o => { await salvar('visitas', r, o); toast(r ? 'Visita atualizada.' : 'Visita agendada.'); }, onApagar: r && apagarReg(r) });
+}
+function telaCuidado(){
+  const pes = (db.abas.cuidado || []), vis = (db.abas.visitas || []);
+  const ativos = pes.filter(r => fold(r.sit) !== 'concluido').sort((a, b) => (PRIO[fold(a.prio)] ?? 1) - (PRIO[fold(b.prio)] ?? 1));
+  const prox = vis.filter(r => fold(r.sit || 'agendada') === 'agendada').sort((a, b) => (dataHora(a) || 0) - (dataHora(b) || 0));
+  const atras = prox.filter(r => dataHora(r) && dataHora(r) < hoje);
+  const feitas = vis.filter(r => fold(r.sit) === 'realizada').sort((a, b) => (dataHora(b) || 0) - (dataHora(a) || 0));
+  const feitasMes = feitas.filter(r => mesmoMes(toDate(r.data), hoje.getFullYear(), hoje.getMonth())).length;
+  const ultVisita = n => feitas.find(v => fold(v.pessoa) === fold(n));
+  const itemV = r => { const d = dataHora(r), at = d && d < hoje; return `<div class="li"><span class="dt" style="width:52px;text-align:center;border-radius:12px;padding:6px 0;line-height:1.1;background:${at ? 'var(--warn-s)' : 'var(--pri-s)'};color:${at ? 'var(--warn)' : 'var(--pri)'}"><b style="display:block;font-size:20px;font-weight:800">${d ? pad(d.getDate()) : '?'}</b><span style="font-size:11.5px;font-weight:800;text-transform:uppercase">${d ? MESES[d.getMonth()].slice(0,3) : ''}</span></span>
+    <div class="tx"><b>${esc(r.tipo || 'Visita')}: ${esc(r.pessoa)}</b><small>${d ? DIAS[d.getDay()] : ''}${r.hora ? ' · ' + esc(r.hora) : ''}${r.resp ? ' · ' + esc(r.resp) : ''}${at ? ' · <strong style="color:var(--warn)">atrasada</strong>' : ''}</small>${r.end ? `<small><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.end)}" target="_blank" rel="noopener">${esc(r.end)}</a></small>` : ''}</div>
+    <div class="row" style="gap:6px;justify-content:flex-end">${lnk(linkAgendaVisita(r), 'Agenda', 'bl', IC.agenda)}<button class="bl" data-vfeita="${esc(r._aba)}:${r._linha}">Realizada</button><button class="bl" data-ed="visitas:${esc(r._aba)}:${r._linha}">Editar</button></div></div>`; };
+  app().innerHTML = cab('Núcleo de cuidado', 'Pessoas em acompanhamento e agenda de visitas', `<button class="btn" data-novo="cuidado">${IC.mais}Nova pessoa</button><button class="btn pri" data-novo="visita">${IC.mais}Agendar visita</button>`) + avisoAbas() + `
+  <div class="kpis">
+    <div class="kpi"><span>Em acompanhamento</span><b>${ativos.length}</b><small>${ativos.filter(r => fold(r.prio) === 'alta').length} com prioridade alta</small></div>
+    <div class="kpi"><span>Visitas agendadas</span><b>${prox.length}</b><small>${atras.length ? `<span class="dn">${atras.length} atrasada${atras.length > 1 ? 's' : ''}</span>` : 'nenhuma atrasada'}</small></div>
+    <div class="kpi"><span>Realizadas em ${MESES[hoje.getMonth()].toLowerCase()}</span><b>${feitasMes}</b><small>visitas e ligações</small></div>
+    <div class="kpi"><span>Sem visita há 30+ dias</span><b>${ativos.filter(r => { const u = ultVisita(r.nome); return !u || (hoje - toDate(u.data)) > 30 * 864e5; }).length}</b><small>pessoas em cuidado</small></div>
+  </div>
+  <div class="g2">
+    <section class="gcard"><h2>${IC.agenda}Próximas visitas<span class="n">${prox.length}</span></h2>${prox.length ? prox.map(itemV).join('') : '<p class="vazio">Nenhuma visita agendada.</p>'}
+      ${feitas.length ? `<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Últimas visitas realizadas (${feitas.length})</summary>${feitas.slice(0, 10).map(r => `<div class="li"><div class="tx"><b>${esc(r.tipo || 'Visita')}: ${esc(r.pessoa)}</b><small>${fmtD(toDate(r.data))}${r.resp ? ' · ' + esc(r.resp) : ''}${r.anot ? ' · ' + esc(r.anot) : ''}</small></div><button class="bl" data-ed="visitas:${esc(r._aba)}:${r._linha}">Editar</button></div>`).join('')}</details>` : ''}</section>
+    <section class="gcard"><h2>${IC.membros}Pessoas em cuidado<span class="n">${ativos.length}</span></h2>${ativos.length ? ativos.map(r => { const u = ultVisita(r.nome);
+      return `<div class="li" style="align-items:flex-start"><span class="av2">${esc(iniciais(r.nome))}</span><div class="tx"><b>${esc(r.nome)}</b><small>${esc(r.motivo || 'Sem motivo informado')}${r.resp ? ' · ' + esc(r.resp) : ''}</small><small>${u ? `Última visita: ${fmtD(toDate(u.data))}` : 'Ainda sem visita'}</small><div class="row" style="gap:6px;margin-top:8px">${tagPrio(r.prio)}<button class="bl" data-agv="${esc(r._aba)}:${r._linha}">Agendar visita</button>${lnk(zap(r.whats, `Olá, ${primeiro(r.nome)}! Aqui é da ${cfg('IGREJA') || 'igreja'}. Estamos pensando em você e orando por você. Como você está?`), '', 'bz')}<button class="bl" data-ed="cuidado:${esc(r._aba)}:${r._linha}">Editar</button></div></div></div>`; }).join('') : '<p class="vazio">Ninguém em acompanhamento.</p>'}
+      ${pes.length > ativos.length ? `<p class="note" style="margin-top:10px">${pes.length - ativos.length} acompanhamentos concluídos ficam guardados na planilha.</p>` : ''}</section>
+  </div>`;
+}
+
 /* AGENDA */
 async function telaAgenda(){
   const y = st.y, m = st.m;
@@ -874,7 +1050,7 @@ function telaConfig(){
 }
 
 /* ---------- render e rotas ---------- */
-const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig };
+const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado };
 async function render(){
   const h = location.hash.slice(1);
   const g = h.startsWith('g-');
@@ -904,10 +1080,16 @@ app().addEventListener('click', async e => {
   const mv = t.closest('[data-mv]');
   if (mv){ const n = +mv.dataset.mv; const d = new Date(st.y, st.m + n, 1); st.y = d.getFullYear(); st.m = d.getMonth(); return render(); }
   const nv = t.closest('[data-novo]');
-  if (nv) return ({ membro: () => formMembro(), amigo: () => formAmigo(), oracao: () => formOracao(), entrada: () => formFin(null, 'Entrada'), saida: () => formFin(null, 'Saída') })[nv.dataset.novo]();
+  if (nv) return ({ membro: () => formMembro(), amigo: () => formAmigo(), oracao: () => formOracao(), entrada: () => formFin(null, 'Entrada'), saida: () => formFin(null, 'Saída'), freq: () => formFreq(), trilha: () => formTrilha(), cuidado: () => formCuidado(), visita: () => formVisita() })[nv.dataset.novo]();
   const ed = t.closest('[data-ed]');
   if (ed){ const s = ed.dataset.ed, k = s.slice(0, s.indexOf(':')), r = acharA(s.slice(s.indexOf(':') + 1)); if (!r) return;
-    return ({ membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin })[k](r); }
+    return ({ membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita })[k](r); }
+  const acao = async (b, fn, msg) => { b.disabled = true; try { await fn(); if (msg) toast(msg); render(); } catch (er) { toast('Não salvou: ' + er.message); b.disabled = false; } };
+  const cv = t.closest('[data-conv]'); if (cv){ const a = acharA(cv.dataset.conv); return acao(cv, () => salvar('trilha', null, { nome: a.nome, whats: a.whats, origem: 'Visitante', fase: FASES[0], sit: 'Convidado', inicio: fmtD(hoje) }), `${primeiro(a.nome)} entrou na trilha.`); }
+  const ts = t.closest('[data-tsit]'); if (ts){ const r = acharA(ts.dataset.tsit); return acao(ts, () => salvar('trilha', r, { sit: ts.dataset.v }), `${primeiro(r.nome)}: ${ts.dataset.v.toLowerCase()}.`); }
+  const ta = t.closest('[data-tav]'); if (ta){ const r = acharA(ta.dataset.tav); const i = faseIdx(r) + 1; return acao(ta, () => salvar('trilha', r, { fase: FASES[i], sit: 'Convidado' }), `${primeiro(r.nome)} foi para ${FASES[i]}.`); }
+  const vf = t.closest('[data-vfeita]'); if (vf){ const r = acharA(vf.dataset.vfeita); return acao(vf, () => salvar('visitas', r, { sit: 'Realizada' }), 'Visita marcada como realizada.'); }
+  const av = t.closest('[data-agv]'); if (av){ const r = acharA(av.dataset.agv); return formVisita(null, { pessoa: r.nome, end: r.end, resp: r.resp, tipo: 'Visita', sit: 'Agendada', data: fmtD(hoje) }); }
   const sb = t.closest('[data-st]'); if (sb){ st.status = sb.dataset.st; return telaMembros(); }
   const sit = t.closest('[data-sit]'); if (sit){ st.amSit = sit.dataset.sit; return telaAmigos(); }
   const per = t.closest('[data-per]'); if (per){ st.amPer = per.dataset.per; st.amSit = ''; return telaAmigos(); }
