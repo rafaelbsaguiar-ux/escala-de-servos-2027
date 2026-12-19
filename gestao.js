@@ -83,7 +83,8 @@ const TABS = {
     ['data','Data',['data']], ['nome','Nome',['nome']], ['pedido','Pedido',['pedido']], ['area','Área',['area']], ['sit','Situação',['situacao','status']] ] },
   fin: { titulo: 'Financeiro', cols: [
     ['data','Data',['data']], ['tipo','Tipo',['tipo']], ['cat','Categoria',['categoria']], ['desc','Descrição',['descricao']],
-    ['valor','Valor',['valor']], ['forma','Forma de pagamento',['forma']] ] },
+    ['valor','Valor',['valor']], ['forma','Forma de pagamento',['forma']],
+    ['conta','Conta (balancete)',['conta']], ['origem','Origem',['origem']] ] },
   freq: { titulo: 'Frequência', cols: [
     ['data','Data',['data']], ['culto','Culto',['culto']], ['pres','Presentes',['presentes','total']], ['vis','Visitantes',['visitantes']],
     ['cri','Crianças',['criancas']], ['obs','Observações',['observ','obs']] ] },
@@ -124,6 +125,8 @@ const real = {
   },
   async gravar(t, linha, vals){ await gf(`${SH()}/values/${rng(t, 'A' + linha)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [vals] }) }); },
   async incluir(t, vals){ await gf(`${SH()}/values/${rng(t, 'A1')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: [vals] }) }); },
+  async incluirVarias(t, rows){ await gf(`${SH()}/values/${rng(t, 'A1')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: rows }) }); },
+  async apagarVarias(sheetId, linhas){ await gf(`${SH()}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: [...linhas].sort((a, b) => b - a).map(l => ({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: l - 1, endIndex: l } } })) }) }); },
   async apagar(sheetId, linha){ await gf(`${SH()}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: linha - 1, endIndex: linha } } }] }) }); },
   async criarAbas(lista){
     const r = await gf(`${SH()}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: lista.map(t => ({ addSheet: { properties: { title: t.titulo, gridProperties: { frozenRowCount: 1 } } } })) }) });
@@ -206,6 +209,8 @@ const demo = {
   async gravar(t, l, v){ const s = this.st()[t]; while (s.length < l) s.push([]); s[l-1] = v.slice(); },
   async incluir(t, v){ this.st()[t].push(v.slice()); },
   async apagar(id, l){ const t = Object.keys(this.st())[id]; this.st()[t].splice(l-1, 1); },
+  async incluirVarias(t, rows){ this.st()[t].push(...rows.map(r => r.slice())); },
+  async apagarVarias(id, ls){ for (const l of [...ls].sort((a, b) => b - a)) await this.apagar(id, l); },
   async criarAbas(){},
   async eventos(ini, fim){
     const ev = [], add = (dt, titulo, h, local) => { if (dt >= ini && dt < fim) ev.push({ titulo, ini: dt, dia: h == null, local: local || '', link: '#', desc: '' }); };
@@ -625,7 +630,7 @@ function formFin(r, tipo){
   const t = r?.tipo || tipo || 'Entrada';
   formulario({ titulo: r ? 'Editar lançamento' : (t === 'Saída' ? 'Nova saída' : 'Nova entrada'),
     valores: r || { tipo: t, data: fmtD(st.y === hoje.getFullYear() && st.m === hoje.getMonth() ? hoje : new Date(st.y, st.m, 1)), forma: 'Pix' },
-    campos: [ { k: 'tipo', l: 'Tipo', t: 'radio', o: ['Entrada', 'Saída'] }, { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'valor', l: 'Valor (R$)', t: 'money', req: 1, meia: 1 },
+    campos: [ { k: 'tipo', l: 'Tipo', t: 'radio', o: ['Entrada', 'Saída', 'Transferência'] }, { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'valor', l: 'Valor (R$)', t: 'money', req: 1, meia: 1 },
       { k: 'cat', l: 'Categoria', list: [...new Set([...CAT.Entrada, ...CAT['Saída']])], req: 1, meia: 1 }, { k: 'forma', l: 'Forma de pagamento', t: 'select', o: FORMAS, meia: 1 },
       { k: 'desc', l: 'Descrição' } ],
     onSalvar: async o => { await salvar('fin', r, o); toast('Lançamento salvo.'); }, onApagar: r && apagarReg(r) });
@@ -655,7 +660,7 @@ function aniversariantes(ini, dias){
 }
 function finMes(y, m){
   const l = (db.abas.fin || []).filter(r => mesmoMes(toDate(r.data), y, m));
-  const ent = l.filter(r => !/^s/i.test(fold(r.tipo)));
+  const ent = l.filter(r => !/^(s|t)/i.test(fold(r.tipo)));
   const sai = l.filter(r => /^s/i.test(fold(r.tipo)));
   const soma = a => a.reduce((s, r) => s + toNum(r.valor), 0);
   return { l, ent, sai, e: soma(ent), s: soma(sai), saldo: soma(ent) - soma(sai) };
@@ -834,7 +839,7 @@ function telaFin(){
   const ce = porCat(f.ent), cs = porCat(f.sai), mx = Math.max(1, ...ce.map(c => c[1]), ...cs.map(c => c[1]));
   const dif = (v, ant, inv) => { if (!ant) return ''; const p = (v - ant) / Math.abs(ant) * 100; const bom = inv ? p <= 0 : p >= 0; return `<span class="${bom ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(0)}%</span> vs ${MESES[pm].toLowerCase()}`; };
   const linhas = f.l.slice().sort((x, z) => (toDate(x.data) || 0) - (toDate(z.data) || 0));
-  app().innerHTML = cab('Relatório financeiro', `${MESES[m]} de ${y}`, `${mnav(`${MESES[m]} ${y}`)}<button class="btn noprint" data-novo="saida">${IC.mais}Saída</button><button class="btn pri noprint" data-novo="entrada">${IC.mais}Entrada</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button>`) + avisoAbas() + `
+  app().innerHTML = cab('Relatório financeiro', `${MESES[m]} de ${y}`, `${mnav(`${MESES[m]} ${y}`)}<button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button><button class="btn noprint" data-novo="saida">${IC.mais}Saída</button><button class="btn pri noprint" data-novo="entrada">${IC.mais}Entrada</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button>`) + avisoAbas() + `
   <div class="kpis">
     <div class="kpi"><span>Entradas</span><b>${brl(f.e)}</b><small>${dif(f.e, a.e) || `${f.ent.length} lançamentos`}</small></div>
     <div class="kpi"><span>Saídas</span><b>${brl(f.s)}</b><small>${dif(f.s, a.s, true) || `${f.sai.length} lançamentos`}</small></div>
@@ -847,10 +852,11 @@ function telaFin(){
     <section class="gcard"><h2>Saídas por categoria<span class="n">${brl(f.s)}</span></h2>${cs.length ? `<div class="barras">${cs.map(([c, v]) => `<div class="barra" style="--w:${v / mx * 100}%;--c:#e07b39"><span>${esc(c)}</span><b>${brl(v)}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma saída neste mês.</p>'}</section>
   </div>
   <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Descrição</th><th class="hm">Categoria</th><th class="hm">Forma</th><th class="num">Valor</th></tr></thead><tbody>
-    ${linhas.length ? linhas.map(r => { const s = /^s/i.test(fold(r.tipo)); return `<tr data-ed="fin:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data)).slice(0,5)}</td><td class="nm">${esc(r.desc || r.cat)}</td><td class="hm">${esc(r.cat)}</td><td class="hm">${esc(r.forma)}</td><td class="num ${s ? 'dn' : 'up'}">${s ? '−' : '+'} ${brl(toNum(r.valor))}</td></tr>`; }).join('')
+    ${linhas.length ? linhas.map(r => { const s = /^s/i.test(fold(r.tipo)), tr = /^t/i.test(fold(r.tipo)); return `<tr data-ed="fin:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data)).slice(0,5)}</td><td class="nm">${esc(r.desc || r.cat)}</td><td class="hm">${esc(r.cat)}</td><td class="hm">${esc(r.forma || (r.conta ? 'Conta ' + r.conta : ''))}</td><td class="num ${tr ? '' : s ? 'dn' : 'up'}">${tr ? '⇄' : s ? '−' : '+'} ${brl(toNum(r.valor))}</td></tr>`; }).join('')
     : `<tr><td colspan="5" class="vazio" style="text-align:center;padding:30px">Nenhum lançamento em ${MESES[m].toLowerCase()}.</td></tr>`}
   </tbody></table></div></section>`;
   $('fPrint').onclick = () => print();
+  $('fImp').onclick = abrirImport;
   const ch = $('fChart'), tip = $('fTip');
   ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = serie[+g.dataset.i], b = ch.getBoundingClientRect();
     tip.innerHTML = `<b>${MESES[s.m]} ${s.y}</b><br>Entradas: ${brl(s.e)}<br>Saídas: ${brl(s.s)}<br>Saldo: ${brl(s.saldo)}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 90), b.width - 90) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
@@ -993,6 +999,117 @@ function telaCuidado(){
       return `<div class="li" style="align-items:flex-start"><span class="av2">${esc(iniciais(r.nome))}</span><div class="tx"><b>${esc(r.nome)}</b><small>${esc(r.motivo || 'Sem motivo informado')}${r.resp ? ' · ' + esc(r.resp) : ''}</small><small>${u ? `Última visita: ${fmtD(toDate(u.data))}` : 'Ainda sem visita'}</small><div class="row" style="gap:6px;margin-top:8px">${tagPrio(r.prio)}<button class="bl" data-agv="${esc(r._aba)}:${r._linha}">Agendar visita</button>${lnk(zap(r.whats, `Olá, ${primeiro(r.nome)}! Aqui é da ${cfg('IGREJA') || 'igreja'}. Estamos pensando em você e orando por você. Como você está?`), '', 'bz')}<button class="bl" data-ed="cuidado:${esc(r._aba)}:${r._linha}">Editar</button></div></div></div>`; }).join('') : '<p class="vazio">Ninguém em acompanhamento.</p>'}
       ${pes.length > ativos.length ? `<p class="note" style="margin-top:10px">${pes.length - ativos.length} acompanhamentos concluídos ficam guardados na planilha.</p>` : ''}</section>
   </div>`;
+}
+
+/* ---------- importação do balancete (PDF do IMW Plus) ---------- */
+const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+async function linhasPdf(buf, lib){
+  const pdfjs = lib || await import(PDFJS + 'pdf.min.mjs');
+  if (!lib) pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
+  const doc = await pdfjs.getDocument({ data: buf }).promise, out = [];
+  for (let p = 1; p <= doc.numPages; p++){
+    const tc = await (await doc.getPage(p)).getTextContent(), ln = new Map();
+    for (const it of tc.items){ if (!it.str || !it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); if (!ln.has(y)) ln.set(y, []); ln.get(y).push(it); }
+    [...ln.entries()].sort((a, b) => b[0] - a[0]).forEach(([, its]) => out.push(its.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str.trim()).join(' ').replace(/\s+/g, ' ').trim()));
+  }
+  return out;
+}
+const MOEDA = /-?\d{1,3}(?:\.\d{3})*,\d{2}/g;
+const brNum = s => +String(s).replace(/\./g, '').replace(',', '.');
+function categoriaConta(cod, nome){
+  const c = cod, n = fold(nome);
+  if (c.startsWith('1.01')) return 'Dízimo';
+  if (c.startsWith('1.02')) return n.includes('missoes') ? 'Missões' : 'Oferta';
+  if (c.startsWith('1.05')) return 'Eventos';
+  if (c.startsWith('1.08')) return 'Rendimentos';
+  if (c.startsWith('1.')) return 'Outros';
+  if (c.startsWith('2.01')) return n.includes('agua') || n.includes('luz') || n.includes('internet') || n.includes('telefone') || n.includes('gas') ? 'Contas (água, luz, internet)' : 'Administrativas';
+  if (c.startsWith('2.04')) return 'Aluguel';
+  if (c.startsWith('2.05') || c.startsWith('2.10')) return 'Manutenção';
+  if (c.startsWith('2.11')) return 'Tarifas bancárias';
+  if (c.startsWith('2.13')) return 'Eventos';
+  if (c.startsWith('2.18')) return n.includes('missoes') || n.includes('missionari') ? 'Missões' : 'Repasses à Regional';
+  if (c.startsWith('2.19')) return 'Empréstimos';
+  return 'Outros';
+}
+function lerBalancete(linhas){
+  const txt = linhas.join('\n');
+  const per = txt.match(/Per[ií]odo de (\d{2})\/(\d{4})\s*A\s*(\d{2})\/(\d{4})/i);
+  if (!per) throw new Error('Não parece um balancete do IMW Plus (não achei o período).');
+  const m = +per[1] - 1, y = +per[2];
+  if (per[1] !== per[3] || per[2] !== per[4]) throw new Error('O balancete precisa ser de um mês só.');
+  const tot = linhas.find(l => /^Totais dos Caixas/i.test(l)), tn = tot ? (tot.match(MOEDA) || []).map(brNum) : [];
+  const ruido = l => /^https?:|Dashbo/i.test(l) || /^(CAIXA|SALDO|TOTAIS|ANTERIOR|ENTRADAS|SA[IÍ]DAS|TRANSF|DE|ATUAL)\b/.test(l);
+  const lanc = [];
+  for (let i = 0; i < linhas.length; i++){
+    const mm = linhas[i].match(/^(\d(?:\.\d{2}){1,3})\s*-\s*(.+)$/);
+    if (!mm) continue;
+    let resto = mm[2], val = (resto.match(MOEDA) || []).pop();
+    let nome = resto.replace(MOEDA, '').trim();
+    for (let j = i + 1; !val && j < Math.min(i + 8, linhas.length); j++){
+      if (/^\d(?:\.\d{2}){1,3}\s*-/.test(linhas[j])) break;
+      if (ruido(linhas[j])) continue;
+      val = (linhas[j].match(MOEDA) || []).pop();
+    }
+    if (!val) continue;
+    const cod = mm[1], ultimo = new Date(y, m + 1, 0);
+    const tipo = cod.startsWith('1.') ? 'Entrada' : cod.startsWith('2.') ? 'Saída' : 'Transferência';
+    lanc.push({ conta: cod, nomeConta: nome, data: fmtD(ultimo), tipo, cat: tipo === 'Transferência' ? 'Transferência' : categoriaConta(cod, nome), desc: nome.split(' - ').pop(), valor: Math.round(brNum(val) * 100) / 100, forma: '', origem: `Balancete ${pad(m + 1)}/${y}` });
+  }
+  const soma = t => Math.round(lanc.filter(l => l.tipo === t).reduce((s, l) => s + l.valor, 0) * 100) / 100;
+  return { m, y, origem: `Balancete ${pad(m + 1)}/${y}`, lanc, e: soma('Entrada'), s: soma('Saída'), te: tn[1], ts: tn[2], confere: tn.length >= 3 && Math.abs(soma('Entrada') - tn[1]) < .01 && Math.abs(soma('Saída') - tn[2]) < .01 };
+}
+
+async function incluirMuitos(k, objs){
+  const def = TABS[k], aba = def.titulo, v = await api.ler([aba]);
+  const cab = ((v[aba] || [])[0] || def.cols.map(c => c[1])).slice(), idx = mapear(cab, def);
+  let mud = false;
+  for (const [c, nome] of def.cols) if (idx[c] == null && objs.some(o => o[c] !== undefined && o[c] !== '')){ idx[c] = cab.length; cab.push(nome); mud = true; }
+  if (mud) await api.gravar(aba, 1, cab);
+  await api.incluirVarias(aba, objs.map(o => { const l = new Array(cab.length).fill(''); for (const [c] of def.cols) if (idx[c] != null && o[c] !== undefined) l[idx[c]] = o[c]; return l; }));
+}
+let impLidos = [];
+function abrirImport(){
+  impLidos = [];
+  $('gFrm').innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button><h2 id="gDlgT">Importar balancete em PDF</h2>
+    <p class="note">Envie o <b>Balancete</b> do IMW Plus, um arquivo por mês. Pode escolher vários de uma vez. Antes de gravar, o site confere a soma com os totais do próprio relatório.</p>
+    <label class="bl" style="display:flex;justify-content:center;min-height:56px;border-style:dashed;cursor:pointer">${IC.mais}Escolher PDFs<input type="file" id="impF" accept="application/pdf,.pdf" multiple hidden></label>
+    <div id="impP" class="vis"></div>
+    <div class="bt"><button type="button" class="bl" data-fechar>Cancelar</button><button type="button" class="btn pri" id="impOk" disabled>Importar</button></div>`;
+  $('gFrm').onclick = e => { if (e.target.closest('[data-fechar]')) $('gDlg').close(); };
+  $('impF').onchange = async e => {
+    const fs = [...e.target.files]; if (!fs.length) return;
+    $('impP').innerHTML = '<p class="note">Lendo os arquivos…</p>'; $('impOk').disabled = true;
+    impLidos = [];
+    for (const f of fs){
+      try { impLidos.push({ nome: f.name, ...lerBalancete(await linhasPdf(new Uint8Array(await f.arrayBuffer()))) }); }
+      catch (er) { impLidos.push({ nome: f.name, erro: er.message || 'Não consegui ler este PDF.' }); }
+    }
+    impLidos.sort((a, b) => (a.y || 0) - (b.y || 0) || (a.m || 0) - (b.m || 0));
+    const ja = o => (db.abas.fin || []).filter(r => String(r.origem) === o).length;
+    $('impP').innerHTML = impLidos.map(r => r.erro ? `<div class="aviso vm"><b>${esc(r.nome)}</b>: ${esc(r.erro)}</div>` : `<section class="gcard" style="padding:14px">
+      <h2 style="margin-bottom:6px">${MESES[r.m]} de ${r.y}<span class="n">${r.lanc.length} contas</span></h2>
+      <p style="margin:0;font-size:14.5px">Entradas <b>${brl(r.e)}</b> · Saídas <b>${brl(r.s)}</b> · Saldo <b>${brl(r.e - r.s)}</b></p>
+      ${r.confere ? `<p class="up" style="margin:6px 0 0;font-size:14px">✓ Confere com os totais do balancete</p>` : `<p class="dn" style="margin:6px 0 0;font-size:14px">A soma não bateu com os totais do relatório (${brl(r.te || 0)} / ${brl(r.ts || 0)}). Confira depois de importar.</p>`}
+      ${ja(r.origem) ? `<p class="note" style="margin-top:6px">Este mês já foi importado. Os ${ja(r.origem)} lançamentos antigos serão substituídos.</p>` : ''}
+      <details style="margin-top:8px"><summary class="note" style="cursor:pointer">Ver lançamentos</summary><table class="tb" style="margin-top:6px">${r.lanc.map(l => `<tr><td>${esc(l.conta)}</td><td>${esc(l.desc)}<br><small class="note">${esc(l.cat)}</small></td><td class="num ${l.tipo === 'Saída' ? 'dn' : l.tipo === 'Entrada' ? 'up' : ''}">${l.tipo === 'Saída' ? '−' : l.tipo === 'Entrada' ? '+' : '⇄'} ${brl(l.valor)}</td></tr>`).join('')}</table></details></section>`).join('');
+    const ok = impLidos.filter(r => !r.erro);
+    $('impOk').disabled = !ok.length; $('impOk').textContent = ok.length ? `Importar ${ok.length} ${ok.length > 1 ? 'meses' : 'mês'}` : 'Importar';
+  };
+  $('impOk').onclick = async () => {
+    const b = $('impOk'), ok = impLidos.filter(r => !r.erro); b.disabled = true; b.textContent = 'Importando…';
+    try {
+      for (const r of ok){
+        const velhos = (db.abas.fin || []).filter(x => String(x.origem) === r.origem);
+        if (velhos.length) await api.apagarVarias(velhos[0]._sid, velhos.map(x => x._linha));
+        await incluirMuitos('fin', r.lanc);
+        await carregar(true);
+      }
+      const u = ok[ok.length - 1]; st.y = u.y; st.m = u.m;
+      $('gDlg').close(); toast(`${ok.length > 1 ? ok.length + ' meses importados' : MESES[u.m] + ' importado'}.`); render();
+    } catch (er) { toast('Não importou: ' + er.message); b.disabled = false; b.textContent = 'Tentar de novo'; }
+  };
+  $('gDlg').showModal();
 }
 
 /* AGENDA */
