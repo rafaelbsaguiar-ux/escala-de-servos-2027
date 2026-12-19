@@ -395,8 +395,47 @@ async function carregaMes(m, force){
     else erro = e.message === 'privada' ? 'privada' : 'rede';
   }
 }
+/* PIN da escala: cada pessoa cria o próprio PIN de 4 números no primeiro acesso.
+   Quem guarda o PIN (só o hash) é um Apps Script da conta da igreja. Deixe vazio para voltar ao modo "escolher o nome". */
+const PIN_URL = 'https://script.google.com/macros/s/AKfycbxBfXY0K5aBpN4iC3dWRFy4NOi1w9iI46nCfyvkl6c14AQE2f9BikjlATC9RQoaDA3M/exec';
 async function carregaPessoas(){
   try { pessoas = (await lerAba('Pessoas')).slice(1).map(r => String(r[0]||'').trim()).filter(Boolean); } catch {}
+}
+async function pinApi(q){
+  const r = await fetch(PIN_URL, { method: 'POST', body: JSON.stringify(q) });
+  if (!r.ok) throw new Error('rede'); return r.json();
+}
+let pinPend = null; // { nome, tem, etapa: 'carregando'|'entrar'|'criar' }
+async function iniciarPin(nome){
+  pinPend = { nome, etapa: 'carregando' }; state.v = 'inicio'; location.hash = 'inicio'; render();
+  try { const r = await pinApi({ acao: 'status', nome }); if (r.erro) throw new Error(r.erro); pinPend = { nome, etapa: r.temPin ? 'entrar' : 'criar' }; }
+  catch (e) { pinPend = { nome, etapa: 'erro', msg: e.message === 'rede' || e.name === 'TypeError' ? 'Sem conexão agora. Tente de novo em instantes.' : e.message }; }
+  render();
+}
+function cardPin(){
+  const p = pinPend, nm = esc(semTit(p.nome));
+  if (p.etapa === 'carregando') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">Um instante…</p></div>`;
+  if (p.etapa === 'erro') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${esc(p.msg)}</p><button class="btn pri" data-pin-de-novo>Tentar de novo</button><button class="lk" data-pin-sair>Não sou eu</button></div>`;
+  const criar = p.etapa === 'criar';
+  const campo = (id, rot) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="${rot}" placeholder="${rot}" style="font-size:24px;letter-spacing:.5em;text-align:center;min-height:54px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)">`;
+  return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${criar ? 'Primeiro acesso: crie um PIN de 4 números. Você vai usar se trocar de celular.' : 'Digite seu PIN de 4 números.'}</p>
+    <form id="pinF" style="display:grid;gap:10px;width:100%;max-width:300px;margin:0 auto">${campo('pin1', criar ? 'Novo PIN' : 'PIN')}${criar ? campo('pin2', 'Repita o PIN') : ''}
+    <p id="pinE" class="note" role="alert" style="margin:0;min-height:18px;color:#b3261e"></p><button class="btn pri">${criar ? 'Criar PIN e entrar' : 'Entrar'}</button></form>
+    <p class="note">${criar ? '' : 'Esqueceu? Peça para a liderança zerar seu PIN. '}<button class="lk" data-pin-sair>Não sou ${nm}</button></p></div>`;
+}
+function ligaPin(){
+  const f = $('pinF'); if (!f) return; $('pin1').focus();
+  f.onsubmit = async e => { e.preventDefault(); const p = pinPend, er = $('pinE'), bt = f.querySelector('button');
+    const a = $('pin1').value.trim(), b = $('pin2') ? $('pin2').value.trim() : a;
+    if (!/^\d{4}$/.test(a)){ er.textContent = 'O PIN tem 4 números.'; return; }
+    if (a !== b){ er.textContent = 'Os dois PINs não são iguais.'; return; }
+    bt.disabled = true; bt.textContent = 'Conferindo…'; er.textContent = '';
+    try { const r = await pinApi({ acao: p.etapa === 'criar' ? 'criar' : 'entrar', nome: p.nome, pin: a });
+      if (r.ok){ state.eu = r.nome || p.nome; savePrefs(); pinPend = null; render(); return; }
+      if (r.temPin === false){ pinPend.etapa = 'criar'; render(); return; }
+      er.textContent = r.erro || 'Não deu certo.'; }
+    catch { er.textContent = 'Sem conexão agora. Tente de novo.'; }
+    bt.disabled = false; bt.textContent = p.etapa === 'criar' ? 'Criar PIN e entrar' : 'Entrar'; $('pin1').value = ''; if ($('pin2')) $('pin2').value = ''; $('pin1').focus(); };
 }
 function usaMes(m){
   const md = dados.get(m) || { cultos: [], areas: [] };
@@ -471,6 +510,7 @@ function avisoErro(){
 function renderInicio(){
   const eu = state.eu, box = $('v-inicio');
   if (!dados.has(state.m)){ box.innerHTML = avisoErro() || '<div class="card empty">Carregando…</div>'; return; }
+  if (!eu && pinPend){ box.innerHTML = cardPin(); ligaPin(); return; }
   if (!eu){
     box.innerHTML = `<div class="card pick"><h2>Bem-vindo à escala</h2><p class="note">Escolha seu nome para ver seus dias e quem serve com você.</p><button class="btn pri" data-pick>Escolher meu nome</button><p class="note">Só quer ver a escala completa? Toque em “Escala do mês”.</p></div>`;
     return;
@@ -866,12 +906,14 @@ $('prev').onclick = () => { if (state.m > 0) irMes(state.m - 1); };
 $('next').onclick = () => { if (state.m < 11) irMes(state.m + 1); };
 document.addEventListener('click', e => { if (e.target.closest('#reload,[data-reload]')){ dados.clear(); irMes(state.m, true); toast('Escala atualizada.'); } });
 function abrirNomes(){ $('fNome').value = ''; listaNomes(); $('dNome').showModal(); }
-function listaNomes(){ const q = base($('fNome').value); const ns = nomesConhecidos().filter(n => !q || base(n).includes(q)); $('lNome').innerHTML = ns.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('') || '<p class="note">Nenhum nome encontrado. Peça para a liderança incluir você na escala.</p>'; }
+function listaNomes(){ const q = base($('fNome').value); const ns = (PIN_URL && pessoas.length ? pessoas : nomesConhecidos()).filter(n => !q || base(n).includes(q)); $('lNome').innerHTML = ns.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('') || '<p class="note">Nenhum nome encontrado. Peça para a liderança incluir você na escala.</p>'; }
 $('trocar').onclick = abrirNomes;
 $('xNome').onclick = () => $('dNome').close();
 $('fNome').addEventListener('input', listaNomes);
-$('lNome').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; state.eu = b.dataset.n; savePrefs(); $('dNome').close(); render(); });
-$('v-inicio').addEventListener('click', e => { if (e.target.closest('[data-pick]')) abrirNomes(); });
+$('lNome').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; $('dNome').close(); if (PIN_URL){ state.eu = ''; savePrefs(); iniciarPin(b.dataset.n); return; } state.eu = b.dataset.n; savePrefs(); render(); });
+$('v-inicio').addEventListener('click', e => { if (e.target.closest('[data-pick]')) abrirNomes();
+  if (e.target.closest('[data-pin-sair]')){ pinPend = null; render(); abrirNomes(); }
+  if (e.target.closest('[data-pin-de-novo]')) iniciarPin(pinPend.nome); });
 $('dias').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; state.dia = b.dataset.d; renderMes(); });
 $('busca').addEventListener('input', e => { state.busca = e.target.value; renderMes(); });
 $('eFmt').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; ex.fmt = b.dataset.f; renderEnviar(); });

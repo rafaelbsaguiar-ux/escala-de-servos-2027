@@ -97,6 +97,8 @@ const TABS = {
   visitas: { titulo: 'Visitas', cols: [
     ['data','Data',['data']], ['hora','Horário',['horario','hora']], ['pessoa','Pessoa',['pessoa','nome']], ['tipo','Tipo',['tipo']],
     ['end','Endereço',['endereco']], ['resp','Responsável',['responsavel','quem vai']], ['sit','Situação',['situacao','status']], ['anot','Anotações',['anotac','observ']] ] },
+  pins: { titulo: 'PINs da escala', cols: [
+    ['nome','Nome',['nome']], ['hash','Hash do PIN',['hash']], ['criado','Criado em',['criado']] ] },
   dizimos: { titulo: 'Dízimos', cols: [
     ['data','Data',['data']], ['pessoa','Pessoa',['pessoa','nome','pagante']], ['valor','Valor',['valor']], ['conta','Conta',['conta']], ['origem','Origem',['origem']] ] }
 };
@@ -182,6 +184,7 @@ function demoStore(){
       [d(20,mm,yy),'Saída','Manutenção','Reparos e limpeza',Math.round(700*f*f),'Pix'],
       [d(25,mm,yy),'Saída','Missões','Envio para missionário',600,'Transferência']);
   }
+  S['PINs da escala'] = [TABS.pins.cols.map(c => c[1]), ['Ana Paula', 'x', d(3)], ['Carla', 'x', d(5)]];
   S['Dízimos'] = [TABS.dizimos.cols.map(c => c[1])];
   const DZ = ['Ana Paula Souza','Bruno Lima','Carla Mendes','Diego Alves','Fábio Nunes','Helena Costa','Igor Ramos','Joana Prado','Lúcia Martins','Marcos Teixeira','Nádia Faria','Otávio Reis'];
   for (let k = 0; k < 12; k++){ const mm = (m - k + 12) % 12, yy = m - k < 0 ? y - 1 : y;
@@ -343,7 +346,7 @@ const IC = {
 const NAV = [
   ['g-painel','Painel',IC.painel], ['inicio','Escalas',IC.escala], ['g-freq','Frequência',IC.freq], ['g-membros','Membresia',IC.membros], ['g-aniver','Aniversariantes',IC.bolo],
   ['g-amigos','Amigos do coração',IC.coracao], ['g-trilha','Trilha do Recomeço',IC.trilha], ['g-cuidado','Núcleo de cuidado',IC.cuidado],
-  ['g-oracao','Pedidos de oração',IC.oracao], ['g-fin','Financeiro',IC.fin], ['g-agenda','Agenda',IC.agenda]
+  ['g-oracao','Pedidos de oração',IC.oracao], ['g-fin','Financeiro',IC.fin], ['g-agenda','Agenda',IC.agenda], ['g-acesso','PINs da escala',IC.membros]
 ];
 
 /* ---------- estilos ---------- */
@@ -904,6 +907,33 @@ function secaoDizimistas(y){
     ${semNome.length ? `<p class="note" style="margin-top:10px">Sem nomes: ${semNome.map(i => MESES[i].toLowerCase()).join(', ')}. Esses meses vieram como Balancete. Importe o Movimento financeiro deles para completar.</p>` : ''}
     <p class="note" style="margin-top:6px">Dados sensíveis: ficam só na planilha privada, na aba Dízimos.</p></section>`;
 }
+/* ---------- PINs DA ESCALA ----------
+   Cada servo cria o próprio PIN no primeiro acesso ao site da escala. Quem grava é o Apps Script da igreja,
+   na aba "PINs da escala" desta planilha (só o hash, nunca o PIN). Aqui a liderança vê quem já criou e zera quem esqueceu. */
+const PUB = () => `https://sheets.googleapis.com/v4/spreadsheets/${typeof PLANILHA_ID !== 'undefined' ? PLANILHA_ID : ''}`;
+async function lerPessoasPub(){
+  if (DEMO) return [['Nome'], ['Ana Paula'], ['Bruno'], ['Carla'], ['Diego'], ['Fábio']];
+  const j = await gf(`${PUB()}/values/${rng('Pessoas', 'A1:A')}`); return j.values || [];
+}
+async function telaAcesso(){
+  app().innerHTML = cab('PINs da escala') + `<div class="carreg">Lendo a lista de pessoas da escala…</div>`;
+  let pub; try { pub = await lerPessoasPub(); } catch (e) { app().innerHTML = cab('PINs da escala') + `<div class="aviso">Não consegui ler a aba Pessoas da planilha da escala (${esc(e.message || 'erro')}).</div>`; return; }
+  const nomes = pub.slice(1).map(r => String(r[0] || '').trim()).filter(Boolean);
+  const pins = new Map((db.abas.pins || []).filter(r => r.hash).map(r => [fold(r.nome), r]));
+  const n = nomes.filter(x => pins.has(fold(x))).length;
+  const urlOk = typeof PIN_URL !== 'undefined' && PIN_URL;
+  app().innerHTML = cab('PINs da escala', `${n} de ${nomes.length} pessoas já criaram o PIN`) + (urlOk ? '' : `<div class="aviso">O PIN ainda não está ligado no site. Falta publicar o Apps Script da igreja e colocar o endereço dele no site.</div>`) + `
+  <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa escolhe o nome e cria um PIN de 4 números. Depois o celular lembra. Se alguém esquecer o PIN ou escolher o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.
+  Para incluir alguém, adicione o nome na aba <b>Pessoas</b> da planilha da escala.</p></section>
+  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
+    ${nomes.map(x => { const r = pins.get(fold(x)); return `<tr><td class="nm">${esc(x)}</td><td>${r ? `<span class="tag ok">criado${toDate(r.criado) ? ' em ' + fmtD(toDate(r.criado)) : ''}</span>` : '<span class="tag cz">ainda não criou</span>'}</td><td style="text-align:right">${r ? `<button class="bl" data-zerar="${esc(r._aba)}:${r._linha}">Zerar</button>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div></section>`;
+  app().querySelectorAll('[data-zerar]').forEach(b => b.onclick = async () => {
+    const r = acharA(b.dataset.zerar); if (!r) return; b.disabled = true; b.textContent = 'Zerando…';
+    try { await api.apagar(r._sid, r._linha); await carregar(true); toast(`PIN de ${r.nome} zerado.`); telaAcesso(); }
+    catch (e) { toast('Não zerou: ' + e.message); b.disabled = false; b.textContent = 'Zerar'; }
+  });
+}
 const pcN = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%';
 function telaFin(){
   if (st.finModo === 'ano') return telaFinAno();
@@ -1341,7 +1371,7 @@ function telaConfig(){
 }
 
 /* ---------- render e rotas ---------- */
-const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado };
+const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado, 'g-acesso': telaAcesso };
 async function render(){
   const h = location.hash.slice(1);
   const g = h.startsWith('g-');
