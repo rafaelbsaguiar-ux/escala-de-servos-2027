@@ -86,8 +86,8 @@ const TABS = {
     ['valor','Valor',['valor']], ['forma','Forma de pagamento',['forma']],
     ['conta','Conta (balancete)',['conta']], ['origem','Origem',['origem']] ] },
   freq: { titulo: 'Frequência', cols: [
-    ['data','Data',['data']], ['culto','Culto',['culto']], ['pres','Presentes',['presentes','total']], ['vis','Visitantes',['visitantes']],
-    ['cri','Crianças',['criancas']], ['obs','Observações',['observ','obs']] ] },
+    ['data','Data',['data']], ['culto','Culto',['culto']], ['pres','Presentes',['presentes','total']], ['adu','Adultos',['adultos','membros']],
+    ['cri','Crianças',['criancas','adolescentes']], ['beb','Bebês',['bebes']], ['vis','Visitantes',['visitantes']], ['obs','Observações',['observ','obs']] ] },
   trilha: { titulo: 'Trilha do Recomeço', cols: [
     ['nome','Nome',['nome']], ['whats','WhatsApp',['whatsapp','celular','telefone']], ['origem','Origem',['origem']], ['fase','Fase',['fase','etapa']],
     ['sit','Situação',['situacao','status']], ['inicio','Início',['inicio','data']], ['resp','Responsável',['responsavel']], ['obs','Observações',['observ','obs']] ] },
@@ -182,8 +182,8 @@ function demoStore(){
   }
   S['Frequência'] = [TABS.freq.cols.map(c => c[1])];
   for (let k = 1; k < 120; k++){ const x = new Date(hoje); x.setDate(x.getDate() - k); if (x.getFullYear() !== y) break;
-    if (x.getDay() === 0) S['Frequência'].push([fmtD(x), 'Domingo - Celebração', 120 + (k * 7) % 31, 2 + k % 5, 25 + k % 9, '']);
-    if (x.getDay() === 3) S['Frequência'].push([fmtD(x), 'Quarta', 55 + (k * 5) % 17, k % 3, 8 + k % 4, '']); }
+    if (x.getDay() === 0) { const a = 90 + (k * 7) % 31, c = 20 + k % 9, b = 4 + k % 3; S['Frequência'].push([fmtD(x), 'Domingo - Celebração', a + c + b, a, c, b, 2 + k % 5, '']); }
+    if (x.getDay() === 3) { const a = 45 + (k * 5) % 17, c = 6 + k % 4, b = k % 3; S['Frequência'].push([fmtD(x), 'Quarta', a + c + b, a, c, b, k % 3, '']); } }
   S['Trilha do Recomeço'] = [TABS.trilha.cols.map(c => c[1]),
     ['Juliana Freitas','(11) 99876-5432','Visitante','Café de boas-vindas','Convidado',d(Math.max(1, hoje.getDate()-5)),'Ana Paula Souza',''],
     ['Roberto Dias','(11) 91234-0000','Visitante','Primeiros passos','Participando',d(5,(m+11)%12, m ? y : y-1),'Carla Mendes',''],
@@ -884,9 +884,12 @@ function formFreq(r){
   const d = hoje.getDay();
   formulario({ titulo: r ? 'Editar registro' : 'Registrar culto', valores: r || { data: fmtD(hoje), culto: d === 3 ? 'Quarta' : 'Domingo - Celebração' },
     campos: [ { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'culto', l: 'Culto', list: ['Domingo - Celebração', 'Quarta', 'Ceia', 'Evento especial'], meia: 1 },
-      { k: 'pres', l: 'Presentes (total)', t: 'num', req: 1, meia: 1 }, { k: 'vis', l: 'Visitantes', t: 'num', meia: 1 },
-      { k: 'cri', l: 'Crianças', t: 'num', meia: 1 }, { k: 'obs', l: 'Observações', t: 'area' } ],
-    onSalvar: async o => { await salvar('freq', r, o); toast('Frequência registrada.'); }, onApagar: r && apagarReg(r) });
+      { k: 'adu', l: 'Adultos', t: 'num', meia: 1 }, { k: 'cri', l: 'Crianças / adolescentes', t: 'num', meia: 1 },
+      { k: 'beb', l: 'Bebês', t: 'num', meia: 1 }, { k: 'vis', l: 'Visitantes', t: 'num', meia: 1 },
+      { k: 'pres', l: 'Total (se vazio, soma adultos + crianças + bebês)', t: 'num' }, { k: 'obs', l: 'Observações', t: 'area' } ],
+    onSalvar: async o => { const soma = ['adu','cri','beb'].reduce((s, c) => s + (o[c] === '' ? 0 : toNum(o[c])), 0);
+      if (o.pres === '' || o.pres == null){ if (!soma) throw new Error('Informe os adultos, as crianças e os bebês, ou o total.'); o.pres = soma; }
+      await salvar('freq', r, o); toast('Frequência registrada.'); }, onApagar: r && apagarReg(r) });
 }
 function telaFreq(){
   const y = st.y, l = (db.abas.freq || []).filter(r => toDate(r.data)?.getFullYear() === y).sort((a, b) => toDate(b.data) - toDate(a.data));
@@ -902,9 +905,9 @@ function telaFreq(){
     <div class="kpi"><span>Último culto</span><b>${ult ? toNum(ult.pres) : '—'}</b><small>${ult ? `${fmtD(toDate(ult.data)).slice(0,5)} · ${esc(ult.culto || grupoCulto(ult))}` : 'nenhum registro'}</small></div>
   </div>
   <section class="gcard"><h2>Média de presentes por mês</h2><div class="lg"><span><i style="--c:#2a5bd7"></i>Domingo</span><span><i style="--c:#e07b39"></i>Quarta</span></div><div class="chart" id="frChart">${graficoFreq(serie)}<div class="tip" id="frTip"></div></div></section>
-  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Culto</th><th class="num">Presentes</th><th class="num">Visitantes</th><th class="num hm">Crianças</th><th class="hm">Observações</th></tr></thead><tbody>
-    ${l.length ? l.map(r => `<tr data-ed="freq:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data))}</td><td class="nm">${esc(r.culto || grupoCulto(r))}</td><td class="num">${toNum(r.pres)}</td><td class="num">${toNum(r.vis)}</td><td class="num hm">${r.cri === '' ? '—' : toNum(r.cri)}</td><td class="hm">${esc(r.obs)}</td></tr>`).join('')
-    : `<tr><td colspan="6" class="vazio" style="text-align:center;padding:30px">Nenhum culto registrado em ${y}. Toque em “Registrar culto” depois de cada culto.</td></tr>`}
+  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Culto</th><th class="num">Presentes</th><th class="num hm">Adultos</th><th class="num hm">Crianças</th><th class="num hm">Bebês</th><th class="num">Visitantes</th><th class="hm">Observações</th></tr></thead><tbody>
+    ${l.length ? l.map(r => `<tr data-ed="freq:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data))}</td><td class="nm">${esc(r.culto || grupoCulto(r))}</td><td class="num">${toNum(r.pres)}</td>${['adu','cri','beb'].map(c => `<td class="num hm">${r[c] === '' || r[c] == null ? '—' : toNum(r[c])}</td>`).join('')}<td class="num">${r.vis === '' || r.vis == null ? '—' : toNum(r.vis)}</td><td class="hm">${esc(r.obs)}</td></tr>`).join('')
+    : `<tr><td colspan="8" class="vazio" style="text-align:center;padding:30px">Nenhum culto registrado em ${y}. Toque em “Registrar culto” depois de cada culto.</td></tr>`}
   </tbody></table></div></section>`;
   const ch = $('frChart'), tip = $('frTip');
   ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = serie[+g.dataset.i], b = ch.getBoundingClientRect();
