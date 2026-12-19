@@ -6,10 +6,10 @@
 (() => {
 /* ---------- CONFIGURAÇÃO — preencha uma vez ---------- */
 const CONFIG = {
-  CLIENT_ID: '',        // ID do cliente OAuth do Google Cloud (termina em .apps.googleusercontent.com)
+  CLIENT_ID: '782189509303-j2fll05voih4c9hu78kee5vdgkoan18l.apps.googleusercontent.com',// ID do cliente OAuth do Google Cloud (termina em .apps.googleusercontent.com)
   GESTAO_ID: '1pvmNLY545N3qQm0F8ocIenG-srNf1bANQQa3NMdgQn4',      // código da planilha privada (entre /d/ e /edit no endereço)
-  AGENDA_ID: '',        // ID do Google Agenda da igreja (vazio = agenda principal de quem entrou)
-  IGREJA: ''            // nome da igreja, usado nas mensagens de WhatsApp
+  AGENDA_ID: 'imwengenhocotia@gmail.com',      // ID do Google Agenda da igreja (vazio = agenda principal de quem entrou)
+  IGREJA: 'IMW Engenho'// nome da igreja, usado nas mensagens de WhatsApp
 };
 /* ----------------------------------------------------- */
 
