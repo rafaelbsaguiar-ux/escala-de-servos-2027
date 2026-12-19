@@ -1006,16 +1006,71 @@ function telaCuidado(){
 
 /* ---------- importação do balancete (PDF do IMW Plus) ---------- */
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
-async function linhasPdf(buf, lib){
+async function paginasPdf(buf, lib){
   const pdfjs = lib || await import(PDFJS + 'pdf.min.mjs');
   if (!lib) pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
-  const doc = await pdfjs.getDocument({ data: buf }).promise, out = [];
+  const doc = await pdfjs.getDocument({ data: buf }).promise, pags = [];
   for (let p = 1; p <= doc.numPages; p++){
-    const tc = await (await doc.getPage(p)).getTextContent(), ln = new Map();
-    for (const it of tc.items){ if (!it.str || !it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); if (!ln.has(y)) ln.set(y, []); ln.get(y).push(it); }
-    [...ln.entries()].sort((a, b) => b[0] - a[0]).forEach(([, its]) => out.push(its.sort((a, b) => a.transform[4] - b.transform[4]).map(i => i.str.trim()).join(' ').replace(/\s+/g, ' ').trim()));
+    const tc = await (await doc.getPage(p)).getTextContent();
+    pags.push(tc.items.filter(it => it.str && it.str.trim()).map(it => ({ x: it.transform[4], y: it.transform[5], s: it.str.trim() })));
+  }
+  return pags;
+}
+function linhasDe(pags){
+  const out = [];
+  for (const its of pags){ const ln = new Map();
+    for (const it of its){ const y = Math.round(it.y / 3); if (!ln.has(y)) ln.set(y, []); ln.get(y).push(it); }
+    [...ln.entries()].sort((a, b) => b[0] - a[0]).forEach(([, l]) => out.push(l.sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ').trim()));
   }
   return out;
+}
+async function linhasPdf(buf, lib){ return linhasDe(await paginasPdf(buf, lib)); }
+/* Lê o PDF do IMW Plus: "Balancete" (totais por conta) ou "Movimento financeiro" (lançamento por lançamento).
+   Do movimento, só os códigos de conta e os valores são lidos; a coluna de pagante/favorecido é ignorada. */
+async function lerRelatorioPdf(buf, nomeArq, lib){
+  const pags = await paginasPdf(buf, lib), linhas = linhasDe(pags);
+  return /MOVIMENTO FINANCEIRO/i.test(linhas.slice(0, 12).join(' ')) ? lerMovimento(pags, linhas, nomeArq) : lerBalancete(linhas, nomeArq);
+}
+const MESES_EN = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+const mesNome = t => { const f = fold(t); let i = MESES_F.indexOf(f); return i >= 0 ? i : MESES_EN.indexOf(f); };
+function lerMovimento(pags, linhas, nomeArq){
+  const txt = linhas.join(' ').replace(/\s+/g, ' ');
+  let m, y;
+  const pn = txt.match(/Per[ií]odo de (\d{1,2}) de ([A-Za-zÀ-ú]+) de (\d{4}) (?:à|a|at[ée]) (\d{1,2}) de ([A-Za-zÀ-ú]+) de (\d{4})/i);
+  const pd = txt.match(/Per[ií]odo de (\d{2})\/(\d{2})\/(\d{4}) (?:à|a|at[ée]) (\d{2})\/(\d{2})\/(\d{4})/i);
+  if (pn){ m = mesNome(pn[2]); y = +pn[3]; if (m < 0 || mesNome(pn[5]) !== m || pn[6] !== pn[3]) throw new Error('O relatório precisa ser de um mês só (do dia 1 ao último dia).'); }
+  else if (pd){ m = +pd[2] - 1; y = +pd[3]; if (pd[5] !== pd[2] || pd[6] !== pd[3]) throw new Error('O relatório precisa ser de um mês só (do dia 1 ao último dia).'); }
+  else { const p2 = periodoDoNome(nomeArq); if (!p2) throw new Error('Não achei o mês do relatório. Coloque o mês e o ano no nome do arquivo (ex.: Julho 2026).'); [m, y] = p2; }
+  const COD = /^(\d(?:\.\d{2}){1,3})\s*-\s*(.*)$/, VAL = /\d{1,3}(?:\.\d{3})*,\d{2}/;
+  const lanc = [];
+  for (const its of pags){
+    const cods = its.filter(i => COD.test(i.s)); if (!cods.length) continue;
+    const xa = Math.min(...cods.map(i => i.x)), vals = its.filter(i => i.x > xa + 80 && (VAL.test(i.s) || /^R\$$/.test(i.s)));
+    const xv = vals.length ? Math.min(...vals.map(i => i.x)) : Infinity;
+    const yData = new Set(its.filter(i => i.x < xa - 5).map(i => Math.round(i.y / 3)));
+    const uteis = its.filter(i => !yData.has(Math.round(i.y / 3)) && ((i.x >= xa - 5 && i.x < xv - 5) || vals.includes(i))).sort((a, b) => Math.round(b.y / 3) - Math.round(a.y / 3) || a.x - b.x);
+    let cur = null;
+    for (const it of uteis){
+      const c = it.s.match(COD);
+      if (c && it.x < xv - 5){ cur = { cod: c[1], nome: c[2], val: null }; lanc.push(cur); continue; }
+      if (!cur) continue;
+      if (it.x >= xv - 5){ const v = it.s.match(VAL); if (v && cur.val == null) cur.val = brNum(v[0]); }
+      else cur.nome += ' ' + it.s;
+    }
+  }
+  const semValor = lanc.filter(l => l.val == null).length, esperado = +(txt.match(/Total de Lan[çc]amentos encontrados (\d+)/i) || [])[1] || null;
+  const porConta = new Map();
+  for (const l of lanc.filter(l => l.val != null)){
+    const nome = l.nome.replace(/R\$/g, '').replace(/\s+/g, ' ').replace(/\s*-\s*$/, '').trim();
+    const g = porConta.get(l.cod) || { cod: l.cod, nome, v: 0, n: 0 }; g.v += l.val; g.n++; if (nome.length > g.nome.length) g.nome = nome; porConta.set(l.cod, g);
+  }
+  const ultimo = new Date(y, m + 1, 0), origem = `Balancete ${pad(m + 1)}/${y}`;
+  const out = [...porConta.values()].sort((a, b) => a.cod.localeCompare(b.cod, 'pt', { numeric: true })).map(g => {
+    const tipo = g.cod.startsWith('1.') ? 'Entrada' : g.cod.startsWith('2.') ? 'Saída' : 'Transferência';
+    return { conta: g.cod, nomeConta: g.nome, data: fmtD(ultimo), tipo, cat: tipo === 'Transferência' ? 'Transferência' : categoriaConta(g.cod, g.nome), desc: g.nome.split(' - ').pop(), valor: Math.round(g.v * 100) / 100, forma: '', origem, n: g.n }; });
+  const soma = t => Math.round(out.filter(l => l.tipo === t).reduce((s, l) => s + l.valor, 0) * 100) / 100;
+  return { m, y, origem, lanc: out.map(({ n, ...r }) => r), e: soma('Entrada'), s: soma('Saída'), tipoRel: 'movimento', nLanc: lanc.length, esperado, semValor,
+    confere: esperado != null && esperado === lanc.length && !semValor };
 }
 const MOEDA = /-?\d{1,3}(?:\.\d{3})*,\d{2}/g;
 const brNum = s => +String(s).replace(/\./g, '').replace(',', '.');
@@ -1035,12 +1090,20 @@ function categoriaConta(cod, nome){
   if (c.startsWith('2.19')) return 'Empréstimos';
   return 'Outros';
 }
-function lerBalancete(linhas){
-  const txt = linhas.join('\n');
-  const per = txt.match(/Per[ií]odo de (\d{2})\/(\d{4})\s*A\s*(\d{2})\/(\d{4})/i);
-  if (!per) throw new Error('Não parece um balancete do IMW Plus (não achei o período).');
-  const m = +per[1] - 1, y = +per[2];
-  if (per[1] !== per[3] || per[2] !== per[4]) throw new Error('O balancete precisa ser de um mês só.');
+const MESES_F = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function periodoDoNome(nome){
+  const f = fold(nome || ''), y = (f.match(/20\d{2}/) || [])[0];
+  const mi = MESES_F.findIndex(n => f.includes(n)) >= 0 ? MESES_F.findIndex(n => f.includes(n)) : MESES_F.findIndex(n => new RegExp('\\b' + n.slice(0, 3) + '\\b').test(f));
+  return y && mi >= 0 ? [mi, +y] : null;
+}
+function lerBalancete(linhas, nomeArq){
+  const txt = linhas.join(' ').replace(/\s+/g, ' ');
+  if (!/\d(?:\.\d{2}){1,3}\s*-/.test(txt) && !/balancete/i.test(txt)) throw new Error('Este PDF não tem texto (parece uma imagem ou digitalização). Exporte de novo pelo IMW Plus em PDF.');
+  const D = '(?:\\d{1,2}\\s*\\/\\s*)?(\\d{1,2})\\s*\\/\\s*(\\d{4})';
+  const per = txt.match(new RegExp('Per[ií]odo\\s*:?\\s*(?:de\\s*)?' + D + '\\s*(?:A|At[ée]|-|–)\\s*' + D, 'i'));
+  let m, y;
+  if (per){ m = +per[1] - 1; y = +per[2]; if (+per[1] !== +per[3] || per[2] !== per[4]) throw new Error('O balancete precisa ser de um mês só.'); }
+  else { const pn = periodoDoNome(nomeArq); if (!pn) throw new Error('Não achei o mês do balancete. Coloque o mês e o ano no nome do arquivo (ex.: Julho 2026) e tente de novo.'); [m, y] = pn; }
   const tot = linhas.find(l => /^Totais dos Caixas/i.test(l)), tn = tot ? (tot.match(MOEDA) || []).map(brNum) : [];
   const ruido = l => /^https?:|Dashbo/i.test(l) || /^(CAIXA|SALDO|TOTAIS|ANTERIOR|ENTRADAS|SA[IÍ]DAS|TRANSF|DE|ATUAL)\b/.test(l);
   const lanc = [];
@@ -1075,7 +1138,7 @@ let impLidos = [];
 function abrirImport(){
   impLidos = [];
   $('gFrm').innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button><h2 id="gDlgT">Importar balancete em PDF</h2>
-    <p class="note">Envie o <b>Balancete</b> do IMW Plus, um arquivo por mês. Pode escolher vários de uma vez. Antes de gravar, o site confere a soma com os totais do próprio relatório.</p>
+    <p class="note">Envie o <b>Balancete</b> ou o <b>Movimento financeiro</b> do IMW Plus, um arquivo por mês. Pode escolher vários de uma vez. Antes de gravar, o site confere a soma com os totais do próprio relatório.</p>
     <label class="bl" style="display:flex;justify-content:center;min-height:56px;border-style:dashed;cursor:pointer">${IC.mais}Escolher PDFs<input type="file" id="impF" accept="application/pdf,.pdf" multiple hidden></label>
     <div id="impP" class="vis"></div>
     <div class="bt"><button type="button" class="bl" data-fechar>Cancelar</button><button type="button" class="btn pri" id="impOk" disabled>Importar</button></div>`;
@@ -1085,7 +1148,7 @@ function abrirImport(){
     $('impP').innerHTML = '<p class="note">Lendo os arquivos…</p>'; $('impOk').disabled = true;
     impLidos = [];
     for (const f of fs){
-      try { impLidos.push({ nome: f.name, ...lerBalancete(await linhasPdf(new Uint8Array(await f.arrayBuffer()))) }); }
+      try { impLidos.push({ nome: f.name, ...await lerRelatorioPdf(new Uint8Array(await f.arrayBuffer()), f.name) }); }
       catch (er) { impLidos.push({ nome: f.name, erro: er.message || 'Não consegui ler este PDF.' }); }
     }
     impLidos.sort((a, b) => (a.y || 0) - (b.y || 0) || (a.m || 0) - (b.m || 0));
@@ -1093,7 +1156,10 @@ function abrirImport(){
     $('impP').innerHTML = impLidos.map(r => r.erro ? `<div class="aviso vm"><b>${esc(r.nome)}</b>: ${esc(r.erro)}</div>` : `<section class="gcard" style="padding:14px">
       <h2 style="margin-bottom:6px">${MESES[r.m]} de ${r.y}<span class="n">${r.lanc.length} contas</span></h2>
       <p style="margin:0;font-size:14.5px">Entradas <b>${brl(r.e)}</b> · Saídas <b>${brl(r.s)}</b> · Saldo <b>${brl(r.e - r.s)}</b></p>
-      ${r.confere ? `<p class="up" style="margin:6px 0 0;font-size:14px">✓ Confere com os totais do balancete</p>` : `<p class="dn" style="margin:6px 0 0;font-size:14px">A soma não bateu com os totais do relatório (${brl(r.te || 0)} / ${brl(r.ts || 0)}). Confira depois de importar.</p>`}
+      ${r.tipoRel === 'movimento'
+        ? (r.confere ? `<p class="up" style="margin:6px 0 0;font-size:14px">✓ Movimento financeiro: li os ${r.nLanc} lançamentos do relatório e somei por conta</p>`
+          : `<p class="dn" style="margin:6px 0 0;font-size:14px">Movimento financeiro: li ${r.nLanc - r.semValor} lançamentos${r.esperado ? ` de ${r.esperado}` : ''}. Confira os totais depois de importar.</p>`)
+        : r.confere ? `<p class="up" style="margin:6px 0 0;font-size:14px">✓ Confere com os totais do balancete</p>` : `<p class="dn" style="margin:6px 0 0;font-size:14px">A soma não bateu com os totais do relatório (${brl(r.te || 0)} / ${brl(r.ts || 0)}). Confira depois de importar.</p>`}
       ${ja(r.origem) ? `<p class="note" style="margin-top:6px">Este mês já foi importado. Os ${ja(r.origem)} lançamentos antigos serão substituídos.</p>` : ''}
       <details style="margin-top:8px"><summary class="note" style="cursor:pointer">Ver lançamentos</summary><table class="tb" style="margin-top:6px">${r.lanc.map(l => `<tr><td>${esc(l.conta)}</td><td>${esc(l.desc)}<br><small class="note">${esc(l.cat)}</small></td><td class="num ${l.tipo === 'Saída' ? 'dn' : l.tipo === 'Entrada' ? 'up' : ''}">${l.tipo === 'Saída' ? '−' : l.tipo === 'Entrada' ? '+' : '⇄'} ${brl(l.valor)}</td></tr>`).join('')}</table></details></section>`).join('');
     const ok = impLidos.filter(r => !r.erro);
