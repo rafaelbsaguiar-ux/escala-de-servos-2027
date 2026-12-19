@@ -96,7 +96,9 @@ const TABS = {
     ['prio','Prioridade',['prioridade']], ['resp','Responsável',['responsavel']], ['sit','Situação',['situacao','status']], ['inicio','Início',['inicio','data']], ['obs','Observações',['observ','obs']] ] },
   visitas: { titulo: 'Visitas', cols: [
     ['data','Data',['data']], ['hora','Horário',['horario','hora']], ['pessoa','Pessoa',['pessoa','nome']], ['tipo','Tipo',['tipo']],
-    ['end','Endereço',['endereco']], ['resp','Responsável',['responsavel','quem vai']], ['sit','Situação',['situacao','status']], ['anot','Anotações',['anotac','observ']] ] }
+    ['end','Endereço',['endereco']], ['resp','Responsável',['responsavel','quem vai']], ['sit','Situação',['situacao','status']], ['anot','Anotações',['anotac','observ']] ] },
+  dizimos: { titulo: 'Dízimos', cols: [
+    ['data','Data',['data']], ['pessoa','Pessoa',['pessoa','nome','pagante']], ['valor','Valor',['valor']], ['conta','Conta',['conta']], ['origem','Origem',['origem']] ] }
 };
 
 /* ---------- camada de dados (Google ou demonstração) ---------- */
@@ -180,6 +182,10 @@ function demoStore(){
       [d(20,mm,yy),'Saída','Manutenção','Reparos e limpeza',Math.round(700*f*f),'Pix'],
       [d(25,mm,yy),'Saída','Missões','Envio para missionário',600,'Transferência']);
   }
+  S['Dízimos'] = [TABS.dizimos.cols.map(c => c[1])];
+  const DZ = ['Ana Paula Souza','Bruno Lima','Carla Mendes','Diego Alves','Fábio Nunes','Helena Costa','Igor Ramos','Joana Prado','Lúcia Martins','Marcos Teixeira','Nádia Faria','Otávio Reis'];
+  for (let k = 0; k < 12; k++){ const mm = (m - k + 12) % 12, yy = m - k < 0 ? y - 1 : y;
+    DZ.forEach((n, i) => { if ((i * 7 + k * 3) % 11 < (i < 6 ? 10 : 6)) S['Dízimos'].push([d(1 + (i * 2) % 27, mm, yy), n, 150 + i * 40, '1.01.01', `Balancete ${pad(mm + 1)}/${yy}`]); }); }
   S['Frequência'] = [TABS.freq.cols.map(c => c[1])];
   for (let k = 1; k < 120; k++){ const x = new Date(hoje); x.setDate(x.getDate() - k); if (x.getFullYear() !== y) break;
     if (x.getDay() === 0) { const a = 90 + (k * 7) % 31, c = 20 + k % 9, b = 4 + k % 3; S['Frequência'].push([fmtD(x), 'Domingo - Celebração', a + c + b, a, c, b, 2 + k % 5, '']); }
@@ -305,7 +311,7 @@ async function entrar(){
 }
 function sair(silencioso){
   if (tok && window.google?.accounts?.oauth2) try { google.accounts.oauth2.revoke(tok.access_token); } catch {}
-  tok = null; quem = ''; sessionStorage.removeItem('gestao-tok'); sessionStorage.removeItem('gestao-quem');
+  tok = null; quem = ''; sessionStorage.removeItem('gestao-tok'); sessionStorage.removeItem('gestao-quem'); sessionStorage.removeItem('gestao-fin');
   db.carregado = false; db.abas = {}; ev.cache.clear();
   if (!silencioso) toast('Você saiu da conta Google.');
   render();
@@ -378,7 +384,7 @@ body:not(.gv) #gApp{display:none}
 @media(max-width:980px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:16px;display:grid;gap:4px;text-decoration:none;color:var(--ink)}
 .kpi span{font-size:13.5px;font-weight:700;color:var(--mute)}
-.kpi b{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi b{font-size:clamp(19px,2.1vw,28px);white-space:nowrap;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .kpi small{font-size:13px;color:var(--mute)}
 .up{color:#15803d;font-weight:700}.dn{color:#c2361a;font-weight:700}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
@@ -723,7 +729,7 @@ async function telaPainel(){
   <div class="kpis">
     <a class="kpi" href="#g-membros"><span>Membros ativos</span><b>${ativos}</b><small>${mem.length} no cadastro</small></a>
     <a class="kpi" href="#g-amigos"><span>Visitantes em ${MESES[m].toLowerCase()}</span><b>${visM}</b><small>${dd === 0 ? 'igual a' : `<span class="${dd > 0 ? 'up' : 'dn'}">${dd > 0 ? '+' : '−'}${Math.abs(dd)}</span> em relação a`} ${MESES[pm].toLowerCase()}</small></a>
-    <a class="kpi" href="#g-fin"><span>Saldo de ${MESES[m].toLowerCase()}</span><b class="${f.saldo < 0 ? 'dn' : ''}">${brlC(f.saldo)}</b><small>${brlC(f.e)} entraram · ${brlC(f.s)} saíram</small></a>
+    ${finLiberado() ? `<a class="kpi" href="#g-fin"><span>Saldo de ${MESES[m].toLowerCase()}</span><b class="${f.saldo < 0 ? 'dn' : ''}">${brlC(f.saldo)}</b><small>${brlC(f.e)} entraram · ${brlC(f.s)} saíram</small></a>` : `<a class="kpi" href="#g-fin"><span>Financeiro</span><b>🔒</b><small>protegido por PIN</small></a>`}
     <a class="kpi" href="#g-agenda" id="kEv"><span>Próximos 7 dias</span><b>…</b><small>eventos na agenda</small></a>
   </div>
   <div class="g3">
@@ -830,7 +836,77 @@ function telaOracao(){
 }
 
 /* FINANCEIRO */
+const segFin = () => `<div class="seg noprint" role="group" aria-label="Visão"><button data-fv="mes" aria-pressed="${st.finModo !== 'ano'}">Mês</button><button data-fv="ano" aria-pressed="${st.finModo === 'ano'}">Ano</button></div>`;
+function telaFinAno(){
+  const y = st.y, meses = MESES.map((_, i) => ({ y, m: i, ...finMes(y, i) })), com = meses.filter(x => x.l.length);
+  const ent = meses.flatMap(x => x.ent), sai = meses.flatMap(x => x.sai), E = ent.reduce((s, r) => s + toNum(r.valor), 0), S = sai.reduce((s, r) => s + toNum(r.valor), 0);
+  const top = (l, tot, n) => { const o = new Map(); for (const r of l){ const k = r.conta || r.desc || r.cat; const g = o.get(k) || { nome: r.desc || r.cat || 'Outros', cat: r.cat, v: 0 }; g.v += toNum(r.valor); o.set(k, g); }
+    return [...o.values()].sort((a, b) => b.v - a.v).slice(0, n).map(g => ({ ...g, p: tot ? g.v / tot * 100 : 0 })); };
+  const te = top(ent, E, 6), ts = top(sai, S, 8), mxT = Math.max(1, ...te.map(g => g.v), ...ts.map(g => g.v));
+  const grp = r => { const c = fold(r.cat), d = fold(r.desc); return c.startsWith('dizim') ? 'Dízimos' : c.startsWith('miss') || d.includes('missoes') ? 'Ofertas para missões' : c.startsWith('oferta') ? 'Ofertas de culto' : 'Outras entradas'; };
+  const comp = ['Dízimos', 'Ofertas de culto', 'Ofertas para missões', 'Outras entradas'].map(k => { const v = ent.filter(r => grp(r) === k).reduce((s, r) => s + toNum(r.valor), 0); return { k, v, p: E ? v / E * 100 : 0 }; }).filter(c => c.v > 0);
+  const pc = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%';
+  const bar = (g, c) => `<div class="barra" style="--w:${g.v / mxT * 100}%;--c:${c}"><span>${esc(g.nome)}<small class="note"> · ${esc(g.cat || '')}</small></span><b>${brl(g.v)} <small class="note">${pc(g.p)}</small></b><i></i></div>`;
+  const dz = m => m.ent.filter(r => grp(r) === 'Dízimos').reduce((s, r) => s + toNum(r.valor), 0), of = m => m.ent.filter(r => grp(r) !== 'Dízimos').reduce((s, r) => s + toNum(r.valor), 0);
+  const ultM = com.length ? MESES[com[com.length - 1].m].toLowerCase() : '';
+  app().innerHTML = cab('Relatório financeiro', `Resumo de ${y}${com.length ? ` · ${com.length} ${com.length > 1 ? 'meses' : 'mês'} com lançamentos` : ''}`, `${segFin()}<div class="mnv noprint" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div><button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button><button class="btn noprint" data-bloq>Bloquear</button>`) + avisoAbas() + `
+  <div class="kpis">
+    <div class="kpi"><span>Entradas no ano</span><b>${brl(E)}</b><small>${com.length ? `janeiro a ${ultM}` : 'nenhum lançamento'}</small></div>
+    <div class="kpi"><span>Saídas no ano</span><b>${brl(S)}</b><small>${sai.length} lançamentos</small></div>
+    <div class="kpi"><span>Saldo do ano</span><b class="${E - S < 0 ? 'dn' : ''}">${brl(E - S)}</b><small>entradas menos saídas</small></div>
+    <div class="kpi"><span>Média mensal</span><b>${brl(com.length ? E / com.length : 0)}</b><small>de entradas · saídas ${brl(com.length ? S / com.length : 0)}</small></div>
+  </div>
+  <section class="gcard"><h2>Entradas e saídas em ${y}</h2><div class="lg"><span><i style="--c:#2a5bd7"></i>Entradas</span><span><i style="--c:#e07b39"></i>Saídas</span></div><div class="chart" id="fChart">${grafico(meses)}<div class="tip" id="fTip"></div></div><p class="note" style="margin:6px 0 0">Toque num mês para ver o detalhe.</p></section>
+  <section class="gcard"><h2>De onde vêm as entradas<span class="n">${brl(E)}</span></h2>${comp.length ? `<div class="barras">${comp.map(c => `<div class="barra" style="--w:${c.p}%;--c:#2a5bd7"><span>${c.k}</span><b>${brl(c.v)} <small class="note">${pc(c.p)}</small></b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste ano.</p>'}</section>
+  <div class="g2">
+    <section class="gcard"><h2>Principais entradas</h2>${te.length ? `<div class="barras">${te.map(g => bar(g, '#2a5bd7')).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste ano.</p>'}</section>
+    <section class="gcard"><h2>Principais gastos</h2>${ts.length ? `<div class="barras">${ts.map(g => bar(g, '#e07b39')).join('')}</div>` : '<p class="vazio">Nenhuma saída neste ano.</p>'}</section>
+  </div>
+  ${secaoDizimistas(y)}
+  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Mês</th><th class="num">Dízimos</th><th class="num hm">Ofertas e outras</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo</th></tr></thead><tbody>
+    ${meses.map(x => x.l.length ? `<tr data-fm="${x.m}" style="cursor:pointer"><td class="nm">${MESES[x.m]}</td><td class="num">${brl(dz(x))}</td><td class="num hm">${brl(of(x))}</td><td class="num">${brl(x.e)}</td><td class="num">${brl(x.s)}</td><td class="num ${x.saldo < 0 ? 'dn' : 'up'}">${brl(x.saldo)}</td></tr>` : `<tr><td class="nm">${MESES[x.m]}</td><td colspan="5" class="note">sem lançamentos</td></tr>`).join('')}
+    <tr style="font-weight:800"><td>Total</td><td class="num">${brl(meses.reduce((s, x) => s + dz(x), 0))}</td><td class="num hm">${brl(meses.reduce((s, x) => s + of(x), 0))}</td><td class="num">${brl(E)}</td><td class="num">${brl(S)}</td><td class="num ${E - S < 0 ? 'dn' : 'up'}">${brl(E - S)}</td></tr>
+  </tbody></table></div></section>`;
+  $('fPrint').onclick = () => print();
+  $('fImp').onclick = abrirImport;
+  const ch = $('fChart'), tip = $('fTip');
+  ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = meses[+g.dataset.i], b = ch.getBoundingClientRect();
+    tip.innerHTML = `<b>${MESES[s.m]} ${y}</b><br>Entradas: ${brl(s.e)}<br>Saídas: ${brl(s.s)}<br>Saldo: ${brl(s.saldo)}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 90), b.width - 90) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
+  ch.onpointerleave = () => tip.classList.remove('on');
+  const abre = i => { st.m = i; st.finModo = 'mes'; render(); };
+  ch.onclick = e => { const g = e.target.closest('[data-i]'); if (g) abre(+g.dataset.i); };
+  app().querySelectorAll('[data-fm]').forEach(tr => tr.onclick = () => abre(+tr.dataset.fm));
+}
+const nomeBonito = n => String(n || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (a, b, c) => b + c.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E) /g, x => x.toLowerCase());
+function secaoDizimistas(y){
+  const l = (db.abas.dizimos || []).filter(r => toDate(r.data)?.getFullYear() === y && r.pessoa);
+  if (!l.length) return `<section class="gcard"><h2>Dizimistas</h2><p class="vazio">Ainda não há dízimos com nome em ${y}. Eles entram quando você importa o PDF de <b>Movimento financeiro</b> do IMW Plus (o Balancete não traz nomes).</p></section>`;
+  const meses = [...new Set(l.map(r => toDate(r.data).getMonth()))].sort((a, b) => a - b), N = meses.length;
+  const p = new Map();
+  for (const r of l){ const k = fold(r.pessoa).replace(/\s+/g, ' '); const g = p.get(k) || { nome: nomeBonito(r.pessoa), ms: new Set(), v: 0, n: 0 }; g.ms.add(toDate(r.data).getMonth()); g.v += toNum(r.valor); g.n++; p.set(k, g); }
+  const lista = [...p.values()].sort((a, b) => b.ms.size - a.ms.size || b.v - a.v);
+  const corte = Math.max(1, Math.ceil(N * .8)), ass = lista.filter(g => g.ms.size >= corte);
+  const porMes = meses.map(m => new Set(l.filter(r => toDate(r.data).getMonth() === m).map(r => fold(r.pessoa))).size);
+  const semNome = MESES.map((_, i) => i).filter(i => !meses.includes(i) && finMes(y, i).ent.some(r => fold(r.cat).startsWith('dizim')));
+  const pontos = g => meses.map(m => `<i title="${MESES[m]}" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${g.ms.has(m) ? '#2a5bd7' : 'var(--pill)'}"></i>`).join('');
+  const linha = g => `<tr><td class="nm">${esc(g.nome)}</td><td>${pontos(g)}</td><td class="num">${g.ms.size}/${N}</td><td class="num hm">${brl(g.v)}</td></tr>`;
+  return `<section class="gcard"><h2>Dizimistas<span class="n">${N} ${N > 1 ? 'meses' : 'mês'} com nomes</span></h2>
+    <div class="kpis" style="margin:4px 0 14px">
+      <div class="kpi"><span>Dizimistas no ano</span><b>${lista.length}</b><small>pessoas diferentes</small></div>
+      <div class="kpi"><span>Por mês, em média</span><b>${media(porMes)}</b><small>de ${Math.min(...porMes)} a ${Math.max(...porMes)}</small></div>
+      <div class="kpi"><span>Assíduos</span><b>${ass.length}</b><small>deram em ${corte} ou mais dos ${N} meses</small></div>
+      <div class="kpi"><span>Assíduos no total</span><b>${lista.length ? pcN(ass.length / lista.length * 100) : '—'}</b><small>${brl(ass.reduce((s, g) => s + g.v, 0))} em dízimos</small></div>
+    </div>
+    <div class="scroll"><table class="tb"><thead><tr><th>Nome</th><th>${meses.map(m => MESES[m].slice(0, 1)).join(' ')}</th><th class="num">Meses</th><th class="num hm">Total</th></tr></thead><tbody>
+      ${lista.slice(0, 15).map(linha).join('')}
+    </tbody></table></div>
+    ${lista.length > 15 ? `<details style="margin-top:8px"><summary class="note" style="cursor:pointer">Ver os outros ${lista.length - 15}</summary><div class="scroll"><table class="tb">${lista.slice(15).map(linha).join('')}</table></div></details>` : ''}
+    ${semNome.length ? `<p class="note" style="margin-top:10px">Sem nomes: ${semNome.map(i => MESES[i].toLowerCase()).join(', ')}. Esses meses vieram como Balancete. Importe o Movimento financeiro deles para completar.</p>` : ''}
+    <p class="note" style="margin-top:6px">Dados sensíveis: ficam só na planilha privada, na aba Dízimos.</p></section>`;
+}
+const pcN = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%';
 function telaFin(){
+  if (st.finModo === 'ano') return telaFinAno();
   const y = st.y, m = st.m, f = finMes(y, m);
   const pm = m ? m - 1 : 11, py = m ? y : y - 1, a = finMes(py, pm);
   const serie = []; for (let k = 11; k >= 0; k--){ const d = new Date(y, m - k, 1); serie.push({ y: d.getFullYear(), m: d.getMonth(), ...finMes(d.getFullYear(), d.getMonth()) }); }
@@ -839,7 +915,7 @@ function telaFin(){
   const ce = porCat(f.ent), cs = porCat(f.sai), mx = Math.max(1, ...ce.map(c => c[1]), ...cs.map(c => c[1]));
   const dif = (v, ant, inv) => { if (!ant) return ''; const p = (v - ant) / Math.abs(ant) * 100; const bom = inv ? p <= 0 : p >= 0; return `<span class="${bom ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(0)}%</span> vs ${MESES[pm].toLowerCase()}`; };
   const linhas = f.l.slice().sort((x, z) => (toDate(x.data) || 0) - (toDate(z.data) || 0));
-  app().innerHTML = cab('Relatório financeiro', `${MESES[m]} de ${y}`, `${mnav(`${MESES[m]} ${y}`)}<button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button><button class="btn noprint" data-novo="saida">${IC.mais}Saída</button><button class="btn pri noprint" data-novo="entrada">${IC.mais}Entrada</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button>`) + avisoAbas() + `
+  app().innerHTML = cab('Relatório financeiro', `${MESES[m]} de ${y}`, `${segFin()}${mnav(`${MESES[m]} ${y}`)}<button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button><button class="btn noprint" data-novo="saida">${IC.mais}Saída</button><button class="btn pri noprint" data-novo="entrada">${IC.mais}Entrada</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button><button class="btn noprint" data-bloq>Bloquear</button>`) + avisoAbas() + `
   <div class="kpis">
     <div class="kpi"><span>Entradas</span><b>${brl(f.e)}</b><small>${dif(f.e, a.e) || `${f.ent.length} lançamentos`}</small></div>
     <div class="kpi"><span>Saídas</span><b>${brl(f.s)}</b><small>${dif(f.s, a.s, true) || `${f.sai.length} lançamentos`}</small></div>
@@ -871,7 +947,7 @@ function grafico(serie){
   const bar = (x, v, c) => { if (v <= 0) return ''; const y0 = yv(v), h = H - B - y0, r = Math.min(4, h); return `<path d="M${x},${H - B} V${y0 + r} q0,-${r} ${r},-${r} h${bw - 2*r} q${r},0 ${r},${r} V${H - B} Z" fill="${c}"/>`; };
   let g = '';
   for (let v = 0; v <= topo; v += passo) g += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="#eee5dc"/><text x="${L - 8}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="#6b6f80">${v >= 1000 ? (v/1000).toLocaleString('pt-BR') + ' mil' : v}</text>`;
-  serie.forEach((s, i) => { const cx = L + pw * i + pw / 2, sel = s.y === st.y && s.m === st.m;
+  serie.forEach((s, i) => { const cx = L + pw * i + pw / 2, sel = st.finModo !== 'ano' && s.y === st.y && s.m === st.m;
     g += `<g data-i="${i}" style="cursor:pointer"><rect x="${L + pw * i}" y="${T}" width="${pw}" height="${H - T}" fill="${sel ? '#e8ecf6' : 'transparent'}" rx="8"/>${bar(cx - bw - 1, s.e, '#2a5bd7')}${bar(cx + 1, s.s, '#e07b39')}<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="${sel ? 800 : 600}" fill="${sel ? '#1a2238' : '#6b6f80'}">${MESES[s.m].slice(0,3)}</text></g>`; });
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 12 meses">${g}</svg>`;
 }
@@ -1054,22 +1130,34 @@ function lerMovimento(pags, linhas, nomeArq){
   else if (pd){ m = +pd[2] - 1; y = +pd[3]; if (pd[5] !== pd[2] || pd[6] !== pd[3]) throw new Error('O relatório precisa ser de um mês só (do dia 1 ao último dia).'); }
   else { const p2 = periodoDoNome(nomeArq); if (!p2) throw new Error('Não achei o mês do relatório. Coloque o mês e o ano no nome do arquivo (ex.: Julho 2026).'); [m, y] = p2; }
   const COD = /^(\d(?:\.\d{2}){1,3})\s*-\s*(.*)$/, VAL = /\d{1,3}(?:\.\d{3})*,\d{2}/;
-  const lanc = [];
+  const lanc = [], DATA = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+  let xPag = null, dataAtual = null;
   for (const its of pags){
+    const hp = its.find(i => /^PAGANTE/i.test(i.s)); if (hp) xPag = hp.x;
     const cods = its.filter(i => COD.test(i.s)); if (!cods.length) continue;
     const xa = Math.min(...cods.map(i => i.x)), vals = its.filter(i => i.x > xa + 80 && (VAL.test(i.s) || /^R\$$/.test(i.s)));
     const xv = vals.length ? Math.min(...vals.map(i => i.x)) : Infinity;
     const yData = new Set(its.filter(i => i.x < xa - 5).map(i => Math.round(i.y / 3)));
     const uteis = its.filter(i => !yData.has(Math.round(i.y / 3)) && ((i.x >= xa - 5 && i.x < xv - 5) || vals.includes(i))).sort((a, b) => Math.round(b.y / 3) - Math.round(a.y / 3) || a.x - b.x);
+    const datas = its.filter(i => i.x < xa - 5 && DATA.test(i.s));
+    const seq = uteis.concat(datas).sort((a, b) => Math.round(b.y / 3) - Math.round(a.y / 3) || a.x - b.x);
+    const daPag = [];
     let cur = null;
-    for (const it of uteis){
+    for (const it of seq){
+      if (datas.includes(it)){ dataAtual = it.s; continue; }
       const c = it.s.match(COD);
-      if (c && it.x < xv - 5){ cur = { cod: c[1], nome: c[2], val: null }; lanc.push(cur); continue; }
+      if (c && it.x < xv - 5){ cur = { cod: c[1], nome: c[2], val: null, y: it.y, data: dataAtual, pag: [] }; lanc.push(cur); daPag.push(cur); continue; }
       if (!cur) continue;
       if (it.x >= xv - 5){ const v = it.s.match(VAL); if (v && cur.val == null) cur.val = brNum(v[0]); }
       else cur.nome += ' ' + it.s;
     }
+    if (xPag != null) for (const it of its.filter(i => i.x >= xPag - 5 && !/^PAGANTE/i.test(i.s) && !yData.has(Math.round(i.y / 3)))){
+      let best = null; for (const l of daPag){ const d = Math.abs(l.y - it.y); if (d <= 14 && (!best || d < Math.abs(best.y - it.y))) best = l; }
+      if (best) best.pag.push(it);
+    }
   }
+  const pessoas = lanc.filter(l => l.val != null && l.cod.startsWith('1.01') && l.pag.length).map(l => ({
+    data: l.data || '', pessoa: l.pag.sort((a, b) => b.y - a.y || a.x - b.x).map(i => i.s).join(' ').replace(/\s+/g, ' ').trim(), valor: l.val, conta: l.cod }));
   const semValor = lanc.filter(l => l.val == null).length, esperado = +(txt.match(/Total de Lan[çc]amentos encontrados (\d+)/i) || [])[1] || null;
   const porConta = new Map();
   for (const l of lanc.filter(l => l.val != null)){
@@ -1081,7 +1169,7 @@ function lerMovimento(pags, linhas, nomeArq){
     const tipo = g.cod.startsWith('1.') ? 'Entrada' : g.cod.startsWith('2.') ? 'Saída' : 'Transferência';
     return { conta: g.cod, nomeConta: g.nome, data: fmtD(ultimo), tipo, cat: tipo === 'Transferência' ? 'Transferência' : categoriaConta(g.cod, g.nome), desc: g.nome.split(' - ').pop(), valor: Math.round(g.v * 100) / 100, forma: '', origem, n: g.n }; });
   const soma = t => Math.round(out.filter(l => l.tipo === t).reduce((s, l) => s + l.valor, 0) * 100) / 100;
-  return { m, y, origem, lanc: out.map(({ n, ...r }) => r), e: soma('Entrada'), s: soma('Saída'), tipoRel: 'movimento', nLanc: lanc.length, esperado, semValor,
+  return { m, y, origem, lanc: out.map(({ n, ...r }) => r), e: soma('Entrada'), s: soma('Saída'), tipoRel: 'movimento', pessoas, nLanc: lanc.length, esperado, semValor,
     confere: esperado != null && esperado === lanc.length && !semValor };
 }
 const MOEDA = /-?\d{1,3}(?:\.\d{3})*,\d{2}/g;
@@ -1184,6 +1272,11 @@ function abrirImport(){
         const velhos = (db.abas.fin || []).filter(x => String(x.origem) === r.origem);
         if (velhos.length) await api.apagarVarias(velhos[0]._sid, velhos.map(x => x._linha));
         await incluirMuitos('fin', r.lanc);
+        if (r.pessoas?.length){
+          const vd = (db.abas.dizimos || []).filter(x => String(x.origem) === r.origem);
+          if (vd.length) await api.apagarVarias(vd[0]._sid, vd.map(x => x._linha));
+          await incluirMuitos('dizimos', r.pessoas.map(p => ({ ...p, origem: r.origem })));
+        }
         await carregar(true);
       }
       const u = ok[ok.length - 1]; st.y = u.y; st.m = u.m;
@@ -1267,8 +1360,24 @@ async function render(){
     await carregar();
     if (!db.carregado) return telaErro();
   }
+  if (st.v === 'g-fin' && !finLiberado()) return telaPin();
   await TELAS[st.v]();
   scrollTo({ top: 0 });
+}
+/* PIN do Financeiro: uma barreira a mais na tela. Só o hash fica no código (o PIN não aparece aqui).
+   A proteção real dos dados continua sendo o login Google e o compartilhamento da planilha privada. */
+const FIN_PIN_HASH = 'c8102e188acfe39333e6af02fcc2f95d0c643e7a2172d23c804089f960417693';
+const finLiberado = () => sessionStorage.getItem('gestao-fin') === FIN_PIN_HASH.slice(0, 16);
+async function hashPin(pin){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('imw-engenho-fin:' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+function telaPin(){
+  app().innerHTML = cab('Relatório financeiro', 'Área protegida') + `<section class="gcard" style="max-width:420px;margin:24px auto;text-align:center">
+    <h2 style="justify-content:center">Digite o PIN do Financeiro</h2><p class="note">Estes dados são sensíveis. O acesso fica liberado até você fechar o navegador ou tocar em Bloquear.</p>
+    <form id="pinF" style="display:grid;gap:12px;margin-top:10px"><input id="pinI" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN" style="font-size:26px;text-align:center;letter-spacing:.4em;min-height:56px;border:1px solid var(--line);border-radius:14px" autofocus>
+    <p id="pinE" class="dn" style="margin:0;min-height:20px;font-size:14px" role="alert"></p><button class="btn pri" style="justify-content:center">Entrar</button></form></section>`;
+  $('pinF').onsubmit = async e => { e.preventDefault(); const v = $('pinI').value.trim();
+    if (await hashPin(v) === FIN_PIN_HASH){ sessionStorage.setItem('gestao-fin', FIN_PIN_HASH.slice(0, 16)); render(); }
+    else { $('pinE').textContent = 'PIN incorreto.'; $('pinI').value = ''; $('pinI').focus(); } };
+  $('pinI').focus();
 }
 const acharA = s => { const i = s.lastIndexOf(':'); const aba = s.slice(0, i), l = +s.slice(i + 1); for (const k of Object.keys(db.abas)) { const r = db.abas[k].find(x => x._aba === aba && x._linha === l); if (r) return r; } };
 
@@ -1293,6 +1402,8 @@ app().addEventListener('click', async e => {
   const per = t.closest('[data-per]'); if (per){ st.amPer = per.dataset.per; st.amSit = ''; return telaAmigos(); }
   const ar = t.closest('[data-ar]'); if (ar){ st.orArea = ar.dataset.ar; return telaOracao(); }
   const ag = t.closest('[data-ag]'); if (ag){ st.agModo = ag.dataset.ag; return render(); }
+  if (t.closest('[data-bloq]')){ sessionStorage.removeItem('gestao-fin'); return render(); }
+  const fv = t.closest('[data-fv]'); if (fv){ st.finModo = fv.dataset.fv; return render(); }
   const im = t.closest('[data-irmes]'); if (im){ e.preventDefault(); st.m = +im.dataset.irmes; st.agModo = 'mes'; return render(); }
   const mb = t.closest('[data-membro]');
   if (mb){ const r = acharA(mb.dataset.membro); if (r) formMembro(null, { nome: r.nome, whats: r.whats, status: 'Ativo', desde: fmtD(hoje), obs: r.necs ? 'Necessidades no cartão: ' + r.necs : '', _amigo: r }); return; }
