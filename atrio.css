@@ -601,3 +601,21 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;font-weight:700
 .ins ol{list-style:none;margin:0;padding:0;display:grid;gap:20px;counter-reset:p}.ins li{counter-increment:p;display:flex;gap:14px;font-size:16.5px;line-height:1.5}
 .ins li::before{content:counter(p);flex:none;width:34px;height:34px;border-radius:50%;background:var(--pri-s);color:var(--pri);font-weight:800;display:grid;place-items:center}.ins li span{padding-top:4px}.ins li svg{color:var(--pri);vertical-align:-4px}
 @media(max-width:900px){.insc small{display:none}.insc{padding:16px}}
+
+/* ---------- ministério infantil ---------- */
+.kd-g{display:grid;gap:16px}.kd-al{color:var(--warn)!important;font-weight:600}
+.lvs.cheia{background:var(--card);border:0;box-shadow:var(--sh)}.lvs .tag{margin-top:6px}
+.lid .av2{font-size:14px;color:var(--pri)}.lid em{font-style:normal}
+.kd-dia label{display:grid;gap:6px;font-weight:600;font-size:14px}.kd-dia{align-items:end}
+.kd-res{display:flex;align-items:center;gap:18px}.kd-res>b{font-size:44px;font-weight:800;line-height:1;color:var(--pri);font-variant-numeric:tabular-nums}.kd-res strong,.kd-res small{display:block}.kd-res small{color:var(--mute);font-size:14px;margin-top:2px}
+.kd-p{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}.gcard h2+.kd-p{border-top:0}
+.kd-n{flex:1;display:flex;align-items:center;gap:14px;border:0;background:none;padding:4px 0;text-align:left;min-height:52px}.kd-n b,.kd-n small{display:block}.kd-n small{color:var(--mute);font-size:14px}
+.kd-p .btn{flex:none;min-width:92px}.kd-p.on .av2{background:var(--pri);color:#fff}.kd-p.foi .av2{background:var(--ok-s);color:var(--ok)}
+.kd-fi{display:grid;gap:18px}.kd-fi dl{margin:0;display:grid;gap:12px}.kd-fi dl>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px}.kd-fi dt{color:var(--mute)}.kd-fi dd{margin:0;font-weight:600}.kd-fi h3{font-size:15px;margin-bottom:4px}
+.kd-cod{background:var(--pri-s);border-radius:var(--r2);padding:16px;text-align:center}.kd-cod small{display:block;color:var(--mute)}.kd-cod b{font-size:44px;font-weight:800;line-height:1.2;letter-spacing:.12em;color:var(--pri)}
+.kd-q{display:grid;gap:10px}.kd-q .btn{min-height:52px}
+.kd-lic{display:grid;gap:18px}.kd-lic p{margin:0}.kd-lic h3{font-size:16px;margin-bottom:8px}.kd-tx{font-size:17px}.kd-lic blockquote{margin:0;padding:14px 18px;border-radius:var(--r2);background:var(--pri-s);font-weight:600}
+.kd-pl{list-style:none;margin:0;padding:0}.kd-pl li{display:flex;gap:16px;padding:12px 0;border-top:1px solid var(--line)}.kd-pl li:first-child{border-top:0}.kd-pl li>span{width:46px;flex:none;font-weight:800;font-size:20px;color:var(--pri);line-height:1.1}.kd-pl small{display:block;font-size:12.5px;font-weight:500;color:var(--mute)}.kd-pl p{color:var(--mute);margin-top:2px}
+.kd-ma{margin:0;padding-left:20px;display:grid;gap:4px}
+.kd-pe{display:grid;grid-template-columns:76px minmax(0,1fr) 44px 44px;gap:6px;padding-bottom:10px}.kd-pe textarea{grid-column:1/-1;min-height:64px!important}.kd-pe button{border:0;background:var(--pill);border-radius:12px;font-size:18px;font-weight:700}.kd-pe button:disabled{opacity:.3}
+#gDlg:has(#klP){width:min(760px,96vw)}

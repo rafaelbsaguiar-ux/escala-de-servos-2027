@@ -30,8 +30,10 @@ window.IGREJA = {
     "login_direto": true,
     "definir_pin": true,
     "eventos": true,
-    "instalar_app": true
+    "instalar_app": true,
+    "start_kids": true
   },
+  "KIDS_NOME": "Start Kids",
   "FIN_PIN_SAL": "imw-engenho-fin",
   "FIN_PIN_HASH": "c8102e188acfe39333e6af02fcc2f95d0c643e7a2172d23c804089f960417693",
   "PROGRAMAS_MENU": "Trilha e cuidado",

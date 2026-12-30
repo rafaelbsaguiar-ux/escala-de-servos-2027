@@ -1298,8 +1298,9 @@ function usoMusicas(){ const u = new Map(); for (const e of escalasLouvor()) for
 const vezesPessoa = (n, ini, fim) => escalasLouvor().filter(e => e.d >= ini && e.d <= fim && lvEquipe(e).some(p => fold(p.n) === fold(n))).length;
 const novoId = () => 'L' + Date.now().toString(36) + 'x' + Math.random().toString(36).slice(2, 5);
 
+/* também serve a outros ministérios: daArea diz quais linhas da escala são dele */
 /* leva os nomes para as linhas de Louvor da planilha da escala, para o Meu painel, a Escala do mês e o Quadro mostrarem o mesmo */
-async function levarParaEscala(data, equipe){
+async function levarParaEscala(data, equipe, daArea = a => fold(a).includes('louvor')){
   const d = toDate(data); if (DEMO || !APP.PLANILHA_ID || !d || d.getFullYear() !== ANO) return [];
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${APP.PLANILHA_ID}`, aba = MESES[d.getMonth()];
   const v = (await gf(`${base}/values/${rng(aba, 'A1:AZ300')}?valueRenderOption=FORMATTED_VALUE`)).values || [];
@@ -1307,7 +1308,7 @@ async function levarParaEscala(data, equipe){
   const col = ld < 0 ? -1 : v[ld].findIndex(c => { const m = String(c).trim().match(/^(\d{1,2})\/(\d{1,2})/); return m && +m[1] === d.getDate() && +m[2] === d.getMonth() + 1; });
   if (col < 0) return ['a data não está na planilha da escala'];
   const falta = equipe.map(p => ({ ...p })), dados = []; let area = '';
-  for (let i = ld + 2; i < v.length; i++){ if (String(v[i][0] || '').trim()) area = v[i][0]; const f = fold(v[i][1]); if (!f || !fold(area).includes('louvor')) continue;
+  for (let i = ld + 2; i < v.length; i++){ if (String(v[i][0] || '').trim()) area = v[i][0]; const f = fold(v[i][1]); if (!f || !daArea(area)) continue;
     const k = falta.findIndex(p => fold(p.f) === f), n = k < 0 ? '' : falta.splice(k, 1)[0].n;
     if (String(v[i][col] || '').trim() !== n) dados.push({ range: `'${aba}'!${colL(col)}${i + 1}`, values: [[n]] }); }
   if (dados.length) await gf(`${base}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: dados }) });
@@ -1628,6 +1629,7 @@ async function trocaNome(velho, novo){
   await mudaMeses(MESES.map((_, m) => m), rows => { const g = lerGrade(rows); return g.linhas.flatMap(l => g.cols.filter(c => eh(g.v(l, c))).map(c => ({ cel: [l.i, c.j, novo] }))); });
   for (const k of ['lequ', 'lind', 'lres']) for (let n = 0; n < (db.abas[k] || []).length; n++){ const r = db.abas[k][n]; if (eh(r.nome)) await salvar(k, r, { nome: novo }); }
   for (let n = 0; n < (db.abas.lesc || []).length; n++){ const r = db.abas.lesc[n], eq = LV.lerEquipe(r.equipe); if (eq.some(p => eh(p.n))) await salvar('lesc', r, { equipe: LV.gravaEquipe(eq.map(p => eh(p.n) ? { ...p, n: novo } : p)) }); }
+  for (const u of UI_MODS) await u.trocaNome?.(velho, novo);
   const pin = (db.abas.pins || []).find(r => eh(r.nome)); if (pin && fold(velho) !== fold(novo)){ await api.apagar(pin._sid, pin._linha); await carregar(true); }
 }
 
@@ -1900,7 +1902,8 @@ app().addEventListener('change', async e => {
 /* liga os módulos: cada um recebe a caixa de ferramentas e devolve telas, formulários e cliques */
 const CAIXA = { APP, C, ANO, IC, DEMO, ligado, cfg, $, esc, fold, pad, MESES, DIAS, hoje, toDate, fmtD, isoD, toNum, brl, fone, zap, lista, mesmoMes, primeiro, iniciais,
   TABS, FORMS, CRIAR, db, api, st, app, cab, lnk, mnav, quando, hora, avisoAbas, formulario, campo, carregar, salvar, incluirMuitos, apagarReg, acharA, nomesMembros, pronto, toast, folha,
-  render: () => render(), eventos, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea };
+  render: () => render(), eventos, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea,
+  foraEm, levarParaEscala, lerPessoas: () => lerPessoas(), aoSalvar: f => { dlgSalvar = f; } };
 UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};
   Object.assign(TELAS, u.telas); Object.assign(FORMS, u.forms); Object.assign(CRIAR, u.criar); Object.assign(COLS_D, u.colunas); NOVOS.push(...(u.novos || [])); return u; });
 

@@ -107,7 +107,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-11';
+const VERSAO = '2026.12.30-12';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -128,7 +128,8 @@ const RECURSOS = [
   { id: 'login_direto', nome: 'Entrada dos servos digitando nome e PIN, sem lista de nomes', desde: '2026.12.30-7' },
   { id: 'definir_pin', nome: 'Admin define um PIN novo para quem esqueceu (pede o Apps Script versão 3)', desde: '2026.12.30-9' },
   { id: 'eventos', nome: 'Eventos: agenda, tarefas, equipe, custos, parceiros e ideias (só para o admin)', desde: '2026.12.30-10' },
-  { id: 'instalar_app', nome: 'Aviso para instalar o app, com o passo a passo de cada aparelho', desde: '2026.12.30-11' }
+  { id: 'instalar_app', nome: 'Aviso para instalar o app, com o passo a passo de cada aparelho', desde: '2026.12.30-11' },
+  { id: 'start_kids', nome: 'Ministério infantil: escala, lições, planos de aula, crianças e presença (pede o Apps Script versão 4)', desde: '2026.12.30-12' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
@@ -152,7 +153,7 @@ document.querySelectorAll('[data-rec]').forEach(e => { if (!ligado(e.dataset.rec
    Quem guarda o PIN (só o hash) é um Apps Script da conta da igreja. Deixe vazio para voltar ao modo "escolher o nome". */
 const PIN_URL = DEMO ? '' : String(C.PIN_URL || '').trim();
 if (C.LOGO){ const im = new Image(); im.src = C.LOGO; im.alt = C.NOME || ''; im.style.cssText = 'max-height:64px;max-width:180px;object-fit:contain'; document.querySelector('.lgc').prepend(im); }
-const VS = { louvor: ['louvor', 'Louvor'], aniversarios: ['servo_aniversariantes', 'Aniversariantes'], oracao: ['servo_oracao', 'Pedidos de oração'], agenda: ['servo_agenda', 'Agenda'] };
+const VS = { louvor: ['louvor', 'Louvor'], aniversarios: ['servo_aniversariantes', 'Aniversariantes'], oracao: ['servo_oracao', 'Pedidos de oração'], agenda: ['servo_agenda', 'Agenda'], kids: ['start_kids', C.KIDS_NOME || 'Ministério infantil'] };
 const podeServo = v => !!VS[v] && !ADMIN && ligado(VS[v][0]) && (DEMO || !!PIN_URL);
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -198,6 +199,7 @@ const IC = {
   print: I('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'),
   freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
   louvor: I('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+  kids: I('<circle cx="12" cy="13" r="8.5"/><path d="M12 4.5c0-1.6 1-2.5 2.5-2.5M8.8 15.5c1.8 2 4.6 2 6.4 0M9 11.5h.01M15 11.5h.01"/>'),
   trilha: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
   cuidado: I('<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8L14.4 13"/><path d="m2 15 6 6"/>'),
   ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
@@ -363,7 +365,7 @@ function meusServicos(nome, list){
 }
 
 /* ---------- menu do servo ---------- */
-const NAV_S = [['inicio', 'Início', IC.casa], ['mes', 'Escala do mês', IC.escala, 'Escala'], ['louvor', 'Louvor', IC.louvor], ['agenda', 'Agenda', IC.agenda], ['aniversarios', 'Aniversariantes', IC.bolo], ['oracao', 'Pedidos de oração', IC.oracao], ['programas', MENU_PROG, IC.trilha]]
+const NAV_S = [['inicio', 'Início', IC.casa], ['mes', 'Escala do mês', IC.escala, 'Escala'], ['louvor', 'Louvor', IC.louvor], ['agenda', 'Agenda', IC.agenda], ['kids', VS.kids[1], IC.kids, 'Kids'], ['aniversarios', 'Aniversariantes', IC.bolo], ['oracao', 'Pedidos de oração', IC.oracao], ['programas', MENU_PROG, IC.trilha]]
   .filter(n => VS[n[0]] ? podeServo(n[0]) : n[0] !== 'programas' || ligado('programas'));
 const TAB_S = NAV_S.length > 5 ? 4 : NAV_S.length;
 /* janela que sobe de baixo no celular: menu completo, busca e "novo" */
@@ -941,6 +943,7 @@ window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NO
 if (ADMIN) $('manifesto').href = '/atrio-admin.webmanifest';
 /* os módulos ligados entram antes do gestao.js, na ordem desta lista */
 const MODULOS = [['eventos', '/eventos.js'], ['start_kids', '/kids.js']];
+if (!ADMIN && ligado('start_kids')){ const k = document.createElement('script'); k.src = '/kids.js'; document.body.appendChild(k); }
 if (ADMIN) for (const src of [...MODULOS.filter(m => ligado(m[0])).map(m => m[1]), '/gestao.js']){ const g = document.createElement('script'); g.async = false; g.src = src; document.body.appendChild(g); }
 
 /* ---------- início ---------- */
