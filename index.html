@@ -107,7 +107,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-6';
+const VERSAO = '2026.12.30-7';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -124,7 +124,8 @@ const RECURSOS = [
   { id: 'servo_aniversariantes', nome: 'Servos veem os aniversariantes (nome, dia e mês)', desde: '2026.12.30' },
   { id: 'servo_oracao', nome: 'Servos veem os pedidos de oração liberados', desde: '2026.12.30' },
   { id: 'servo_agenda', nome: 'Servos veem a agenda', desde: '2026.12.30' },
-  { id: 'editar_dados', nome: 'Editar a escala, as pessoas e todos os dados pelo app', desde: '2026.12.30-6' }
+  { id: 'editar_dados', nome: 'Editar a escala, as pessoas e todos os dados pelo app', desde: '2026.12.30-6' },
+  { id: 'login_direto', nome: 'Entrada dos servos digitando nome e PIN, sem lista de nomes', desde: '2026.12.30-7' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
@@ -298,13 +299,13 @@ function cardPin(){
   if (p.etapa === 'erro') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${esc(p.msg)}</p><button class="btn pri" data-pin-de-novo>Tentar de novo</button><button class="lk" data-pin-sair>Não sou eu</button></div>`;
   const criar = p.etapa === 'criar';
   const campo = (id, rot) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="${rot}" placeholder="${rot}" class="pin">`;
-  return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${criar ? 'Primeiro acesso: crie um PIN de 4 números. Você vai usar se trocar de celular.' : 'Digite seu PIN de 4 números.'}</p>
+  return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${criar && p.pin ? 'É seu primeiro acesso. Repita o PIN para confirmar.' : criar ? 'Primeiro acesso: crie um PIN de 4 números. Você vai usar se trocar de celular.' : 'Digite seu PIN de 4 números.'}</p>
     <form id="pinF" style="display:grid;gap:10px;width:100%;max-width:300px;margin:0 auto">${campo('pin1', criar ? 'Novo PIN' : 'PIN')}${criar ? campo('pin2', 'Repita o PIN') : ''}
     <p id="pinE" class="note" role="alert" style="margin:0;min-height:18px;color:var(--warn)"></p><button class="btn pri">${criar ? 'Criar PIN e entrar' : 'Entrar'}</button></form>
     <p class="note">${criar ? '' : 'Esqueceu? Peça para a liderança zerar seu PIN. '}<button class="lk" data-pin-sair>Não sou ${nm}</button></p></div>`;
 }
 function ligaPin(){
-  const f = $('pinF'); if (!f) return; $('pin1').focus();
+  const f = $('pinF'); if (!f) return; if (pinPend.pin && $('pin2')){ $('pin1').value = pinPend.pin; $('pin2').focus(); } else $('pin1').focus();
   f.onsubmit = async e => { e.preventDefault(); const p = pinPend, er = $('pinE'), bt = f.querySelector('button');
     const a = $('pin1').value.trim(), b = $('pin2') ? $('pin2').value.trim() : a;
     if (!/^\d{4}$/.test(a)){ er.textContent = 'O PIN tem 4 números.'; return; }
@@ -799,12 +800,63 @@ function renderProgramas(){
   }).join('');
 }
 
+/* ---------- entrada direta: a pessoa digita nome e PIN, sem lista ---------- */
+const DIRETO = ligado('login_direto') && (!!PIN_URL || DEMO);
+const dist = (a, b) => { let l = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++){ const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(l[j] + 1, n[j-1] + 1, l[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); l = n; } return l[b.length]; };
+const som = s => s.replace(/ph/g, 'f').replace(/th/g, 't').replace(/y/g, 'i').replace(/w/g, 'v').replace(/(.)\1/g, '$1');
+const igualzinho = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && dist(som(a), som(b)) <= 1);
+/* Nomes da escala que podem ser o digitado. "certo" só quando é um nome exato e nenhum outro se parece com ele. */
+function achaNome(t, nomes){
+  const partes = s => base(s).split(/[\s.]+/).filter(Boolean), d = partes(t); if (!d.length) return { certo: '', opcoes: [] };
+  const l = nomes.map(n => ({ n, p: partes(n) })).filter(x => x.p.length);
+  let c = l.filter(x => igualzinho(x.p[0], d[0]));
+  if (!c.length) c = l.filter(x => x.p.some(a => a.length > 2 && a === d[0]));
+  if (d.length > 1){ const s = c.filter(x => x.p.slice(1).some(a => d.slice(1).some(b => a.startsWith(b) || b.startsWith(a)))); if (s.length) c = s; }
+  const ex = c.filter(x => x.p.join(' ') === d.join(' '));
+  return { certo: ex.length === 1 && c.length === 1 ? ex[0].n : '', opcoes: [...ex, ...c.filter(x => !ex.includes(x))].map(x => x.n) };
+}
+let lgSel = { t: '', nome: '' }; // nome já confirmado para o texto digitado
+function renderDireto(b){
+  if ($('lgF')) return;
+  b.innerHTML = `<form id="lgF" class="lgf" novalidate><h2>Entrar</h2>
+    <label>Seu nome<input id="lgNome" name="username" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="60" placeholder="Como está na escala"></label>
+    <label>PIN de 4 números<input id="lgPin" name="password" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" class="pin" placeholder="••••"></label>
+    <p id="lgE" role="alert"></p><div id="lgOp" class="lgop"></div><button class="btn pri" id="lgB">Entrar</button>
+    <p class="note"><b>Primeira vez?</b> Digite seu nome e escolha um PIN. Este aparelho vai lembrar de você.</p></form>`;
+}
+async function entraDireto(){
+  const t = $('lgNome').value.trim(), pin = $('lgPin').value.trim(), er = $('lgE'), bt = $('lgB'), op = $('lgOp');
+  const falha = (m, foco) => { er.textContent = m; if (foco) $(foco).focus(); };
+  if (bt.disabled) return; er.textContent = ''; op.innerHTML = '';
+  if (!base(t)) return falha('Digite seu nome.', 'lgNome');
+  if (!/^\d{4}$/.test(pin)) return falha('O PIN tem 4 números.', 'lgPin');
+  bt.disabled = true; bt.textContent = 'Entrando…';
+  try {
+    if (!pessoas.length) await carregaPessoas();
+    if (!pessoas.length) return falha('Sem conexão agora. Tente de novo.');
+    let nome = lgSel.t === base(t) ? lgSel.nome : '';
+    if (!nome){
+      const a = achaNome(t, pessoas); nome = a.certo;
+      if (!nome && !a.opcoes.length) return falha('Não encontrei esse nome na escala. Confira como ele está escrito ou fale com a liderança.', 'lgNome');
+      if (!nome && a.opcoes.length > 6) return falha('Há várias pessoas com esse nome. Digite também o sobrenome.', 'lgNome');
+      if (!nome){ op.innerHTML = `<b>${a.opcoes.length > 1 ? 'Qual destes é você?' : 'Este é você?'}</b>${a.opcoes.map(n => `<button type="button" class="btn" data-lgsou="${esc(n)}">${esc(semTit(n))}</button>`).join('')}<button type="button" class="lk" data-lgnao>${a.opcoes.length > 1 ? 'Nenhum destes' : 'Não sou eu'}</button>`; op.querySelector('button').focus(); return; }
+    }
+    if (DEMO){ state.eu = nome; savePrefs(); render(); return; }
+    let r = await pinApi({ acao: 'entrar', nome, pin });
+    if (r.temPin === false){ pinVolta = location.hash.slice(1); pinPend = { nome, pin, etapa: 'criar' }; render(); return; }
+    if (!r.ok) return falha(r.erro === 'PIN incorreto.' ? 'PIN incorreto. Se esqueceu, peça para a liderança zerar.' : r.erro || 'Não deu certo.', 'lgPin');
+    state.eu = r.nome || nome; state.chave = r.chave || ''; savePrefs(); lgSel = { t: '', nome: '' }; window.SERVO?.esqueceErros(); $('lgBody').innerHTML = ''; render();
+  } catch { falha('Sem conexão agora. Tente de novo.'); }
+  finally { bt.disabled = false; bt.textContent = 'Entrar'; }
+}
+
 /* ---------- render geral ---------- */
 function renderLogin(){
   const b = $('lgBody');
   if (!pinPend && !pessoas.length && !dados.size && avisoErro()){ b.dataset.k = ''; b.innerHTML = avisoErro(); return; }
   if (pinPend){ const k = pinPend.nome + '|' + pinPend.etapa; if (b.dataset.k === k && ($('pinF') || pinPend.etapa !== 'entrar' && pinPend.etapa !== 'criar')) return; b.dataset.k = k; b.innerHTML = cardPin(); ligaPin(); return; }
   b.dataset.k = '';
+  if (DIRETO) return renderDireto(b);
   if (!$('lgFind')) b.innerHTML = `<div style="display:grid;gap:10px"><h2 style="font-size:24px">Quem é você?</h2><p class="note">Escolha seu nome${PIN_URL ? ' e depois digite seu PIN' : ''}. Este aparelho vai lembrar.</p>
     <input class="find" id="lgFind" type="search" placeholder="Digite para filtrar" aria-label="Filtrar nomes" autocomplete="off"><div id="lgList"></div></div>`;
   const q = base($('lgFind').value), ns = (PIN_URL && pessoas.length ? pessoas : nomesConhecidos()).filter(n => !q || base(n).includes(q));
@@ -836,10 +888,13 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-sv-mais],#sEuB')) maisServo();
   if (e.target.closest('[data-sair-servo]')){ $('folha').close(); state.eu = ''; state.chave = ''; window.SERVO?.limpa(); savePrefs(); pinPend = null; location.hash = 'inicio'; render(); }
 });
-$('login').addEventListener('input', e => { if (e.target.id === 'lgFind') renderLogin(); });
-$('login').addEventListener('click', e => { const b = e.target.closest('[data-lg]');
+$('login').addEventListener('input', e => { if (e.target.id === 'lgFind') renderLogin(); if (e.target.id === 'lgNome') $('lgOp').innerHTML = ''; });
+$('login').addEventListener('submit', e => { if (e.target.id === 'lgF'){ e.preventDefault(); entraDireto(); } });
+$('login').addEventListener('click', e => { const b = e.target.closest('[data-lg]'), sou = e.target.closest('[data-lgsou]');
+  if (sou){ lgSel = { t: base($('lgNome').value), nome: sou.dataset.lgsou }; entraDireto(); return; }
+  if (e.target.closest('[data-lgnao]')){ $('lgOp').innerHTML = ''; $('lgE').textContent = 'Digite seu nome completo, como está na escala, ou fale com a liderança.'; $('lgNome').focus(); return; }
   if (b){ if (PIN_URL) iniciarPin(b.dataset.lg); else { state.eu = b.dataset.lg; savePrefs(); render(); } return; }
-  if (e.target.closest('[data-pin-sair]')){ pinPend = null; render(); }
+  if (e.target.closest('[data-pin-sair]')){ pinPend = null; lgSel = { t: '', nome: '' }; render(); }
   if (e.target.closest('[data-pin-de-novo]')) iniciarPin(pinPend.nome); });
 if (innerWidth > 900) $('eAj').open = true;
 $('v-inicio').addEventListener('click', e => { const b = e.target.closest('[data-mes]'); if (b) $(b.dataset.mes < 0 ? 'prev' : 'next').click(); });

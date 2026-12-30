@@ -209,6 +209,10 @@ body.so-login #login{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1
 .pick{display:grid;gap:14px;padding:26px;justify-items:start}.pick h2{font-size:22px;font-weight:800}.pick>.find,.pick>.names{width:100%}
 .pin{font-size:24px;letter-spacing:.5em;text-align:center;min-height:58px;border:1px solid #d7deee;border-radius:var(--r2);background:var(--card);width:100%}
 .pin::placeholder{letter-spacing:0;font-size:16px}
+.lgf{display:grid;gap:18px}.lgf h2{font-size:26px;font-weight:800}.lgf label{display:grid;gap:8px;font-weight:600}
+.lgf input{width:100%;min-height:58px;border:1px solid #d7deee;border-radius:var(--r2);background:var(--card);padding:0 16px}.lgf #lgNome{font-size:17px;font-weight:500}
+.lgf .btn{min-height:54px;justify-content:center}.lgf p{margin:0}#lgE{color:var(--warn);font-weight:600}#lgE:empty,.lgop:empty,.lgop:not(:empty)+#lgB{display:none}
+.lgop{display:grid;gap:10px;padding:16px;border-radius:var(--r2);background:var(--pri-s)}
 @media(max-width:900px){body.so-login #login{grid-template-columns:1fr;grid-template-rows:auto 1fr;background:var(--grad)}.lg-m{padding:calc(26px + env(safe-area-inset-top)) 22px 26px;gap:20px;background:none}.lg-m h1{font-size:25px}.lg-m p{display:none}.lgc{align-self:stretch;align-content:start;max-width:none;background:var(--card);border-radius:28px 28px 0 0;padding:28px 20px 40px}}
 .login{max-width:520px;margin:30px auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:36px 26px}
 .login img{width:64px;height:64px}.login h1{font-size:24px;font-weight:800}.login p{color:var(--mute);margin:0}

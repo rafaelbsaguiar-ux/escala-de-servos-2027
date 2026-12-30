@@ -833,7 +833,7 @@ async function telaAcesso(){
   const n = nomes.filter(x => pins.has(fold(x))).length;
   const urlOk = PIN_URL || DEMO;
   app().innerHTML = cab('PINs da escala', `${n} de ${nomes.length} pessoas já criaram o PIN`) + (urlOk ? '' : `<div class="aviso">O PIN ainda não está ligado no site. Falta publicar o Apps Script da igreja e colocar o endereço dele no site.</div>`) + `
-  <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa escolhe o nome e cria um PIN de 4 números. Depois o celular lembra. Se alguém esquecer o PIN ou escolher o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.
+  <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa informa o nome e cria um PIN de 4 números. Depois o celular lembra. Se alguém esquecer o PIN ou entrar com o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.
   ${EDITA ? 'Para incluir alguém, use <a href="#g-escala" data-ea="pes">Montar escala › Pessoas</a>.' : 'Para incluir alguém, adicione o nome na aba <b>Pessoas</b> da planilha da escala.'}</p></section>
   <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
     ${nomes.map(x => { const r = pins.get(fold(x)); return `<tr><td class="nm">${esc(x)}</td><td>${r ? `<span class="tag ok">criado${toDate(r.criado) ? ' em ' + fmtD(toDate(r.criado)) : ''}</span>` : '<span class="tag cz">ainda não criou</span>'}</td><td style="text-align:right">${r ? `<button class="bl" data-zerar="${esc(r._aba)}:${r._linha}">Zerar</button>` : ''}</td></tr>`; }).join('')}
