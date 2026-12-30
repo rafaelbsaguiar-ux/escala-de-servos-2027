@@ -149,7 +149,7 @@ function admin(G){
       await carregar(true); if (db.erro) throw new Error(db.erro);
       const novos = []; for (const [, p] of lote){ const r = linhaP(p.data, p.cid);
         if (!r){ if (valida(p)) novos.push(p); continue; }
-        const l = r._raw.slice(); r._cab.forEach((h, j) => { const c = ABAS.kpre.cols.find(x => fold(x[1]) === fold(h)); if (c) l[j] = p[c[0]]; else l[j] ??= ''; }); await api.gravar(r._aba, r._linha, l); }
+        const l = r._raw.slice(); r._cab.forEach((h, j) => { const c = ABAS.kpre.cols.find(x => fold(x[1]) === fold(h)); if (c) l[j] = p[c[0]]; else l[j] ??= ''; }); await api.gravar(r._aba, r._linha, l, r._raw); }
       if (novos.length) await incluirMuitos('kpre', novos);
       await carregar(true); if (db.erro) throw new Error(db.erro);
       for (const [k, p] of lote) if (pend.get(k) === p) pend.delete(k);
@@ -174,7 +174,7 @@ function admin(G){
   const baseF = f => fold(String(f).split('·')[0]);
   const levar = (data, eq) => G.levarParaEscala(data, eq.map(p => ({ f: p.f.split('·')[0].trim(), n: p.n })), minha);
   async function salvarEsc(r, o){
-    await salvar('kesc', r, o); if (fold(o.sit) !== 'publicada'){ toast('Rascunho salvo. Só o admin vê.'); return; }
+    await salvar('kesc', r, o); if (fold(o.sit) !== 'publicada'){ toast('Rascunho salvo. Os servos ainda não veem.'); return; }
     try { const f = await levar(o.data, eqDe(o)); toast(f.length ? `Publicada. Sem linha na escala do mês: ${f.join(', ')}.` : 'Escala publicada para todos os servos.'); } catch (e) { toast('Publicada para os servos, mas não atualizei a escala do mês: ' + e.message); }
   }
   const textoEsc = e => [`*${NOME.toUpperCase()} · ${DIAS[e.d.getDay()].toUpperCase()} ${fmtD(e.d).slice(0,5)}*${e.hora ? ' às ' + e.hora : ''}`, e.culto, '', ...eqDe(e).map(p => `${p.f}: ${p.n}`), ...licoes().filter(l => l.pub && +l.d === +e.d).map(l => `\nLição: ${l.titulo}`), e.obs ? `\n${e.obs}` : '', `\nConfirme sua presença e veja o plano de aula: ${location.origin}/#kids`].filter((x, i) => x !== '' || i === 2).join('\n');
@@ -320,7 +320,7 @@ function admin(G){
   function janela({ titulo, corpo, r, k, junta, antes, clique }){
     const F = $('gFrm'); F.innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button><h2 id="gDlgT">${titulo}</h2>${corpo}<div class="bt">${r ? '<button type="button" class="bl esq" data-apagar>Apagar</button>' : ''}<button type="button" class="bl" data-rasc>Salvar rascunho</button><button type="submit" class="btn pri" data-ok>Publicar</button></div>`;
     const salva = async (sit, b) => { const o = junta(sit); if (!o) return; b.disabled = true; const tx = b.textContent; b.textContent = 'Salvando…';
-      try { await (k === 'kesc' ? salvarEsc(r, o) : salvar(k, r, o).then(() => toast(sit === 'Publicada' ? 'Lição publicada para todos os servos.' : 'Rascunho salvo. Só o admin vê.'))); $('gDlg').close(); const d = toDate(o.data); if (d){ kd.y = d.getFullYear(); kd.m = d.getMonth(); } G.render(); } catch (e) { toast('Não salvou: ' + e.message); b.disabled = false; b.textContent = tx; } };
+      try { await (k === 'kesc' ? salvarEsc(r, o) : salvar(k, r, o).then(() => toast(sit === 'Publicada' ? 'Lição publicada para todos os servos.' : 'Rascunho salvo. Os servos ainda não veem.'))); $('gDlg').close(); const d = toDate(o.data); if (d){ kd.y = d.getFullYear(); kd.m = d.getMonth(); } G.render(); } catch (e) { toast('Não salvou: ' + e.message); b.disabled = false; b.textContent = tx; } };
     G.aoSalvar(() => salva('Publicada', F.querySelector('[data-ok]')));
     F.onclick = async ev => { const g = s => ev.target.closest(s);
       if (g('[data-fechar]')) return $('gDlg').close(); if (g('[data-rasc]')) return salva('Rascunho', g('[data-rasc]'));

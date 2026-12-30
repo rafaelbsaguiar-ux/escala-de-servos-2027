@@ -74,7 +74,7 @@ const MODELO = [
 
     /* ---------- Google Agenda ----------
        A permissão de escrever só é pedida quando alguém escolhe pôr um evento na agenda. */
-    const ESCOPO = 'https://www.googleapis.com/auth/calendar.events', podeAgenda = !DEMO && ligado('agenda');
+    const ESCOPO = 'https://www.googleapis.com/auth/calendar.events', podeAgenda = !DEMO && !G.LIDER && ligado('agenda');
     if (podeAgenda) G.gis().catch(() => {}); /* deixa o login pronto: a janela do Google só abre logo depois do toque */
     let tk = null; try { tk = JSON.parse(sessionStorage.getItem('gestao-ag')); } catch {}
     async function permissao(){
@@ -119,7 +119,7 @@ const MODELO = [
     const tarefasDe = (id, tipo, data, resp) => MODELO.filter(m => !m[2] || m[2].includes(tipo)).map(([tarefa, n]) => { const p = data && soma(data, -n); return { ev: id, tarefa, resp: n >= 50 ? resp || '' : '', prazo: p ? fmtD(p < hoje && n > 0 ? hoje : p) : '', sit: 'A fazer' }; });
     function formEvento(r, pre = {}){
       const parc = T('epar').map(p => String(p.nome)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt')), v = r || { sit: 'Planejando', ag: 'Não', tar: 'Sim', ...pre };
-      formulario({ titulo: r ? 'Editar evento' : 'Novo evento', valores: { ...v, ag: NA_AGENDA.find(x => igual(x, v.ag)) || 'Não' },
+      formulario({ titulo: r ? 'Editar evento' : 'Novo evento', nota: G.LIDER && r?.agid ? 'Este evento também está no Google Agenda. Se mudar a data ou apagar, avise o administrador para acertar lá.' : '', valores: { ...v, ag: NA_AGENDA.find(x => igual(x, v.ag)) || 'Não' },
         campos: [ { k: 'nome', l: 'Nome do evento', req: 1 }, { k: 'tipo', l: 'Tipo', t: 'select', o: ['', ...TIPOS], meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: SITS, meia: 1 },
           { k: 'data', l: 'Começa em', t: 'date', meia: 1 }, { k: 'hora', l: 'Horário', t: 'time', meia: 1 }, { k: 'fim', l: 'Termina em (se for outro dia)', t: 'date', meia: 1 }, { k: 'hfim', l: 'Termina às', t: 'time', meia: 1 },
           { k: 'local', l: 'Local', meia: 1 }, { k: 'resp', l: 'Responsável', list: nomesMembros(), meia: 1 }, { k: 'pub', l: 'Para quem', list: ['Todos', 'Casais', 'Mulheres', 'Homens', 'Jovens', 'Crianças', 'Comunidade'], meia: 1 }, { k: 'meta', l: 'Público esperado', t: 'num', meia: 1 },
@@ -147,7 +147,7 @@ const MODELO = [
         },
         onApagar: r && (async () => { if (podeAgenda && r.agid) await agenda('DELETE', r.agid);
           for (const k of ['etar', 'eequ', 'ecus']){ const l = doEv(k, r.id); if (r.id && l.length) await api.apagarVarias(l[0]._sid, l.map(x => x._linha)); }
-          await api.apagar(r._sid, r._linha); S0.id = null; await carregar(true); }) });
+          await api.apagar(r._sid, r._linha, r._raw); S0.id = null; await carregar(true); }) });
     }
     const copiaTarefas = (e, id, d) => doEv('etar', e.id).map(t => { const p = toDate(t.prazo); return { ev: id, tarefa: t.tarefa, resp: t.resp, prazo: p && e.d && d ? fmtD(soma(d, Math.round((p - e.d) / 864e5))) : '', sit: 'A fazer', obs: t.obs }; });
     const duplicar = e => { const { nome, tipo, hora, hfim, local, resp, pub, meta, orc, parc, desc } = e.r; formEvento(null, { nome, tipo, hora, hfim, local, resp, pub, meta, orc, parc, desc, _copia: e }); };

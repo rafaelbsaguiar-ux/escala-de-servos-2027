@@ -31,7 +31,8 @@ window.IGREJA = {
     "definir_pin": true,
     "eventos": true,
     "instalar_app": true,
-    "start_kids": true
+    "start_kids": true,
+    "lideres": true
   },
   "KIDS_NOME": "Start Kids",
   "FIN_PIN_SAL": "imw-engenho-fin",

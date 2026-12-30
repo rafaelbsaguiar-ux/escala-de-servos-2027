@@ -619,3 +619,6 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;font-weight:700
 .kd-ma{margin:0;padding-left:20px;display:grid;gap:4px}
 .kd-pe{display:grid;grid-template-columns:76px minmax(0,1fr) 44px 44px;gap:6px;padding-bottom:10px}.kd-pe textarea{grid-column:1/-1;min-height:64px!important}.kd-pe button{border:0;background:var(--pill);border-radius:12px;font-size:18px;font-weight:700}.kd-pe button:disabled{opacity:.3}
 #gDlg:has(#klP){width:min(760px,96vw)}
+/* líderes de ministério */
+.gerc{display:flex;align-items:center;gap:14px;padding:16px 18px;text-decoration:none;color:inherit}.gerc i{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--pri);flex:none}.gerc span{flex:1}.gerc b,.gerc small{display:block}.gerc small{color:var(--mute);font-size:14px;margin-top:2px}.gerc em{font-style:normal;color:var(--mute);font-size:22px}
+#sGer[hidden]{display:none}#lidA{gap:16px;min-height:70vh;align-content:center;text-align:center}
