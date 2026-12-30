@@ -1911,4 +1911,6 @@ new MutationObserver(enxuga).observe(app(), { childList: true, subtree: true });
 addEventListener('hashchange', render);
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#g-painel');
 render();
+/* carrega o login antes do toque: o iPhone bloqueia a janela do Google se ela demora a abrir */
+if (!DEMO && !tok && cfg('CLIENT_ID')) gis().catch(() => {});
 })();

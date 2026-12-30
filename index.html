@@ -10,11 +10,17 @@
 <script src="/servo.js"></script>
 <meta name="theme-color" content="#f2f5fc">
 <meta name="application-name" content="Átrio">
-<meta name="apple-mobile-web-app-title" content="Átrio">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="/icone-atrio.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icone-atrio-180.png">
-<link rel="manifest" id="manifesto" href="/atrio.webmanifest">
+<script>
+/* O ícone instalado nasce daqui: / abre a tela dos servos e /admin abre o admin.
+   Precisa ficar no topo: o iPhone lê o manifesto cedo e ignora a troca feita depois. No admin do iPhone vai sem manifesto, e aí o ícone abre o próprio endereço /admin. */
+{ const adm = /\/admin\/?$/i.test(location.pathname), ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const poe = (tag, x) => document.head.appendChild(Object.assign(document.createElement(tag), x));
+  poe('meta', { name: 'apple-mobile-web-app-title', content: adm ? 'Átrio Admin' : 'Átrio' });
+  if (!(adm && ios)) poe('link', { rel: 'manifest', id: 'manifesto', href: adm ? '/atrio-admin.webmanifest' : '/atrio.webmanifest' }); }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
@@ -107,7 +113,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-12';
+const VERSAO = '2026.12.30-13';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -940,7 +946,6 @@ window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NO
   poeMes: (m, rows) => { const md = montaMes(rows); dados.set(m, md); erro = ''; try { localStorage.setItem(`${LS}-m${m}`, JSON.stringify(md)); } catch {} if (state.m === m && !location.hash.startsWith('#g-')) render(); },
   poePessoas: l => { pessoas = l; }, esqueceProgramas: () => { programas = null; },
   pessoas: async () => { if (!pessoas.length) await carregaPessoas(); return pessoas; } };
-if (ADMIN) $('manifesto').href = '/atrio-admin.webmanifest';
 /* os módulos ligados entram antes do gestao.js, na ordem desta lista */
 const MODULOS = [['eventos', '/eventos.js'], ['start_kids', '/kids.js']];
 if (!ADMIN && ligado('start_kids')){ const k = document.createElement('script'); k.src = '/kids.js'; document.body.appendChild(k); }
