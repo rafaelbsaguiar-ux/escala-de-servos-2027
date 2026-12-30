@@ -833,16 +833,37 @@ async function telaAcesso(){
   const n = nomes.filter(x => pins.has(fold(x))).length;
   const urlOk = PIN_URL || DEMO;
   app().innerHTML = cab('PINs da escala', `${n} de ${nomes.length} pessoas já criaram o PIN`) + (urlOk ? '' : `<div class="aviso">O PIN ainda não está ligado no site. Falta publicar o Apps Script da igreja e colocar o endereço dele no site.</div>`) + `
-  <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa informa o nome e cria um PIN de 4 números. Depois o celular lembra. Se alguém esquecer o PIN ou entrar com o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.
+  <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa informa o nome e cria um PIN de 4 números. Depois o celular lembra. ${ligado('definir_pin') ? 'Esqueceu? Toque em <b>Novo PIN</b>, veja o número e envie para a pessoa. O PIN atual não aparece porque o site não guarda o número. Se alguém entrou com o nome errado, toque em <b>Zerar</b>.' : 'Se alguém esquecer o PIN ou entrar com o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.'}
   ${EDITA ? 'Para incluir alguém, use <a href="#g-escala" data-ea="pes">Montar escala › Pessoas</a>.' : 'Para incluir alguém, adicione o nome na aba <b>Pessoas</b> da planilha da escala.'}</p></section>
-  <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
-    ${nomes.map(x => { const r = pins.get(fold(x)); return `<tr><td class="nm">${esc(x)}</td><td>${r ? `<span class="tag ok">criado${toDate(r.criado) ? ' em ' + fmtD(toDate(r.criado)) : ''}</span>` : '<span class="tag cz">ainda não criou</span>'}</td><td style="text-align:right">${r ? `<button class="bl" data-zerar="${esc(r._aba)}:${r._linha}">Zerar</button>` : ''}</td></tr>`; }).join('')}
+  <section class="gcard tabela"><div class="scroll"><table class="tb pins"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
+    ${nomes.map(x => { const r = pins.get(fold(x)); return `<tr><td class="nm">${esc(x)}</td><td>${r ? `<span class="tag ok">criado${toDate(r.criado) ? ' em ' + fmtD(toDate(r.criado)).slice(0, 5) : ''}</span>` : '<span class="tag cz">ainda não criou</span>'}</td><td style="text-align:right">${ligado('definir_pin') && urlOk ? `<button class="bl" data-defpin="${esc(x)}">Novo PIN</button> ` : ''}${r ? `<button class="bl" data-zerar="${esc(r._aba)}:${r._linha}">Zerar</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div></section>`;
+  app().querySelectorAll('[data-defpin]').forEach(b => b.onclick = () => formPin(b.dataset.defpin));
   app().querySelectorAll('[data-zerar]').forEach(b => b.onclick = async () => {
     const r = acharA(b.dataset.zerar); if (!r) return; b.disabled = true; b.textContent = 'Zerando…';
     try { await api.apagar(r._sid, r._linha); await carregar(true); toast(`PIN de ${r.nome} zerado.`); telaAcesso(); }
     catch (e) { toast('Não zerou: ' + e.message); b.disabled = false; b.textContent = 'Zerar'; }
   });
+}
+/* Novo PIN dado pela liderança. O admin grava direto na planilha privada (precisa do login Google com acesso a ela),
+   só como código embaralhado: adm:<sal>:<sha-256>. No primeiro acesso o Apps Script troca pelo código definitivo. */
+const hex256 = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('');
+function formPin(nome){
+  const novo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000 + 1000);
+  formulario({ titulo: `Novo PIN de ${nome}`, valores: { pin: novo }, nota: 'Sugerimos um número. Pode trocar se quiser. O PIN antigo deixa de valer.', campos: [{ k: 'pin', l: 'PIN de 4 números', req: 1 }],
+    onSalvar: async ({ pin }) => {
+      if (!/^\d{4}$/.test(pin)) throw new Error('o PIN precisa ter 4 números.');
+      if (!DEMO){ const s = await window.APP.pinApi({ acao: 'status', nome }); if (s.erro) throw new Error(s.erro); if (!(s.v >= 3)) throw new Error('falta atualizar o Apps Script da igreja.'); }
+      const sal = crypto.randomUUID(), r = (db.abas.pins || []).find(x => fold(x.nome) === fold(nome));
+      await salvar('pins', r, { nome, hash: `adm:${sal}:${await hex256(`${sal}|${fold(nome)}|${pin}`)}`, criado: fmtD(hoje) });
+      setTimeout(() => mostraPin(nome, pin));
+    } });
+}
+function mostraPin(nome, pin){
+  const ms = (db.abas.membros || []).filter(m => fold(m.nome) === fold(nome)), t = `Olá, ${nome}! Seu novo PIN da escala é ${pin}. Entre em ${location.origin} com seu nome e esse PIN.`;
+  const link = (ms.length === 1 && zap(ms[0].whats, t)) || `https://wa.me/?text=${encodeURIComponent(t)}`;
+  folha('Novo PIN de ' + esc(nome), `<div class="pinv">${esc(pin)}</div><p class="note">Envie agora: depois de fechar, este número não aparece mais.</p><div class="fl"><a class="btn pri" href="${esc(link)}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button class="btn" data-copiapin>Copiar mensagem</button></div>`);
+  $('folhaC').querySelector('[data-copiapin]').onclick = async () => { try { await navigator.clipboard.writeText(t); toast('Mensagem copiada.'); } catch { toast('Não consegui copiar. Anote o número.'); } };
 }
 const pcN = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '%';
 function telaFin(){

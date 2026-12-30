@@ -29,8 +29,7 @@
 <nav class="tabs" id="sTabs" aria-label="Menu principal"></nav>
 <section id="login" aria-label="Entrar">
   <div class="lg-m"><div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small data-igreja></small></span></div><div><h1>Sua escala e a vida da igreja num lugar só</h1><p>Veja quando você serve, quem serve com você e o que vem por aí.</p></div></div>
-  <div class="lgc"><div id="lgBody"></div>
-  <p class="note" data-rec="programas"><a href="#programas" data-prog-chamada></a></p></div>
+  <div class="lgc"><div id="lgBody"></div></div>
 </section>
 <div class="app">
 
@@ -107,7 +106,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-8';
+const VERSAO = '2026.12.30-9';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -125,7 +124,8 @@ const RECURSOS = [
   { id: 'servo_oracao', nome: 'Servos veem os pedidos de oração liberados', desde: '2026.12.30' },
   { id: 'servo_agenda', nome: 'Servos veem a agenda', desde: '2026.12.30' },
   { id: 'editar_dados', nome: 'Editar a escala, as pessoas e todos os dados pelo app', desde: '2026.12.30-6' },
-  { id: 'login_direto', nome: 'Entrada dos servos digitando nome e PIN, sem lista de nomes', desde: '2026.12.30-7' }
+  { id: 'login_direto', nome: 'Entrada dos servos digitando nome e PIN, sem lista de nomes', desde: '2026.12.30-7' },
+  { id: 'definir_pin', nome: 'Admin define um PIN novo para quem esqueceu (pede o Apps Script versão 3)', desde: '2026.12.30-9' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
@@ -143,7 +143,7 @@ const MEIO_NOME = MEIOS.length === 1 ? PLURAL[MEIO] : 'Outros dias';
 const txt = (sel, t) => document.querySelectorAll(sel).forEach(e => { e.textContent = t; });
 txt('[data-igreja]', C.NOME || 'Minha igreja'); txt('[data-meio]', MEIO_NOME);
 const MENU_PROG = C.PROGRAMAS_MENU || 'Programas';
-txt('[data-prog-menu]', MENU_PROG); txt('[data-prog-chamada]', C.PROGRAMAS_CHAMADA || 'Conheça nossos programas');
+txt('[data-prog-menu]', MENU_PROG);
 document.querySelectorAll('[data-rec]').forEach(e => { if (!ligado(e.dataset.rec)) e.remove(); });
 /* PIN da escala: cada pessoa cria o próprio PIN de 4 números no primeiro acesso.
    Quem guarda o PIN (só o hash) é um Apps Script da conta da igreja. Deixe vazio para voltar ao modo "escolher o nome". */
@@ -295,22 +295,22 @@ async function iniciarPin(nome, volta = ''){
   render();
 }
 function cardPin(){
-  const p = pinPend, nm = esc(semTit(p.nome));
-  if (p.etapa === 'carregando') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">Um instante…</p></div>`;
-  if (p.etapa === 'erro') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${esc(p.msg)}</p><button class="btn pri" data-pin-de-novo>Tentar de novo</button><button class="lk" data-pin-sair>Não sou eu</button></div>`;
-  const criar = p.etapa === 'criar';
-  const campo = (id, rot) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="${rot}" placeholder="${rot}" class="pin">`;
-  return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${criar && p.pin ? 'É seu primeiro acesso. Repita o PIN para confirmar.' : criar ? 'Primeiro acesso: crie um PIN de 4 números. Você vai usar se trocar de celular.' : 'Digite seu PIN de 4 números.'}</p>
-    <form id="pinF" style="display:grid;gap:10px;width:100%;max-width:300px;margin:0 auto">${campo('pin1', criar ? 'Novo PIN' : 'PIN')}${criar ? campo('pin2', 'Repita o PIN') : ''}
-    <p id="pinE" class="note" role="alert" style="margin:0;min-height:18px;color:var(--warn)"></p><button class="btn pri">${criar ? 'Criar PIN e entrar' : 'Entrar'}</button></form>
-    <p class="note">${criar ? '' : 'Esqueceu? Peça para a liderança zerar seu PIN. '}<button class="lk" data-pin-sair>Não sou ${nm}</button></p></div>`;
+  const p = pinPend, nm = esc(semTit(p.nome)), sair = `<button type="button" class="lk" data-pin-sair>Não sou ${nm}</button>`;
+  const caixa = (sub, corpo) => `<div class="card pick pinc"><div class="pinh"><i>${esc(iniciais(p.nome))}</i><div><h2>Olá, ${nm}!</h2><p>${sub}</p></div></div>${corpo}</div>`;
+  if (p.etapa === 'carregando') return caixa('Um instante…', '');
+  if (p.etapa === 'erro') return caixa(esc(p.msg), `<div class="lgf"><button class="btn pri" data-pin-de-novo>Tentar de novo</button>${sair}</div>`);
+  const criar = p.etapa === 'criar', repete = criar && p.pin;
+  const campo = (id, rot, oculto) => `<label${oculto ? ' hidden' : ''}>${rot}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" class="pin"></label>`;
+  return caixa(repete ? 'É seu primeiro acesso. Confirme o PIN que você escolheu.' : criar ? 'É seu primeiro acesso. Escolha um PIN de 4 números.' : 'Digite seu PIN para continuar.',
+    `<form id="pinF" class="lgf" novalidate>${campo('pin1', criar ? 'Novo PIN' : 'PIN de 4 números', repete)}${criar ? campo('pin2', 'Repita o PIN') : ''}
+    <p id="pinE" class="lge" role="alert">${esc(p.aviso || '')}</p><button class="btn pri">${criar ? 'Criar PIN e entrar' : 'Entrar'}</button>${criar ? '' : '<p class="note">Esqueceu? Peça ajuda à liderança.</p>'}${sair}</form>`);
 }
 function ligaPin(){
   const f = $('pinF'); if (!f) return; if (pinPend.pin && $('pin2')){ $('pin1').value = pinPend.pin; $('pin2').focus(); } else $('pin1').focus();
   f.onsubmit = async e => { e.preventDefault(); const p = pinPend, er = $('pinE'), bt = f.querySelector('button');
     const a = $('pin1').value.trim(), b = $('pin2') ? $('pin2').value.trim() : a;
     if (!/^\d{4}$/.test(a)){ er.textContent = 'O PIN tem 4 números.'; return; }
-    if (a !== b){ er.textContent = 'Os dois PINs não são iguais.'; return; }
+    if (a !== b){ if (p.pin){ pinPend = { nome: p.nome, etapa: 'criar', aviso: 'Os PINs não são iguais. Escolha de novo.' }; render(); } else er.textContent = 'Os dois PINs não são iguais.'; return; }
     bt.disabled = true; bt.textContent = 'Conferindo…'; er.textContent = '';
     try { const r = await pinApi({ acao: p.etapa === 'criar' ? 'criar' : 'entrar', nome: p.nome, pin: a });
       if (r.ok){ state.eu = r.nome || p.nome; state.chave = r.chave || ''; savePrefs(); pinPend = null; window.SERVO?.esqueceErros(); if (pinVolta) location.hash = pinVolta; render(); return; }
@@ -819,11 +819,11 @@ function achaNome(t, nomes){
 let lgSel = { t: '', nome: '' }; // nome já confirmado para o texto digitado
 function renderDireto(b){
   if ($('lgF')) return;
-  b.innerHTML = `<form id="lgF" class="lgf" novalidate><h2>Entrar</h2>
+  b.innerHTML = `<form id="lgF" class="lgf" novalidate><div><h2>Entrar</h2><p class="note">Use seu nome da escala e seu PIN.</p></div>
     <label>Seu nome<input id="lgNome" name="username" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="60" placeholder="Como está na escala"></label>
     <label>PIN de 4 números<input id="lgPin" name="password" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" class="pin" placeholder="••••"></label>
-    <p id="lgE" role="alert"></p><div id="lgOp" class="lgop"></div><button class="btn pri" id="lgB">Entrar</button>
-    <p class="note"><b>Primeira vez?</b> Digite seu nome e escolha um PIN. Este aparelho vai lembrar de você.</p></form>`;
+    <p id="lgE" class="lge" role="alert"></p><div id="lgOp" class="lgop"></div><button class="btn pri" id="lgB">Entrar</button>
+    <p class="note"><b>Primeira vez?</b> Digite seu nome e escolha um PIN.</p></form>`;
 }
 async function entraDireto(){
   const t = $('lgNome').value.trim(), pin = $('lgPin').value.trim(), er = $('lgE'), bt = $('lgB'), op = $('lgOp');
@@ -845,7 +845,7 @@ async function entraDireto(){
     if (DEMO){ state.eu = nome; savePrefs(); render(); return; }
     let r = await pinApi({ acao: 'entrar', nome, pin });
     if (r.temPin === false){ pinVolta = location.hash.slice(1); pinPend = { nome, pin, etapa: 'criar' }; render(); return; }
-    if (!r.ok) return falha(r.erro === 'PIN incorreto.' ? 'PIN incorreto. Se esqueceu, peça para a liderança zerar.' : r.erro || 'Não deu certo.', 'lgPin');
+    if (!r.ok) return falha(r.erro === 'PIN incorreto.' ? 'PIN incorreto. Se esqueceu, peça ajuda à liderança.' : r.erro || 'Não deu certo.', 'lgPin');
     state.eu = r.nome || nome; state.chave = r.chave || ''; savePrefs(); lgSel = { t: '', nome: '' }; window.SERVO?.esqueceErros(); $('lgBody').innerHTML = ''; render();
   } catch { falha('Sem conexão agora. Tente de novo.'); }
   finally { bt.disabled = false; bt.textContent = 'Entrar'; }
@@ -855,7 +855,7 @@ async function entraDireto(){
 function renderLogin(){
   const b = $('lgBody');
   if (!pinPend && !pessoas.length && !dados.size && avisoErro()){ b.dataset.k = ''; b.innerHTML = avisoErro(); return; }
-  if (pinPend){ const k = pinPend.nome + '|' + pinPend.etapa; if (b.dataset.k === k && ($('pinF') || pinPend.etapa !== 'entrar' && pinPend.etapa !== 'criar')) return; b.dataset.k = k; b.innerHTML = cardPin(); ligaPin(); return; }
+  if (pinPend){ const k = pinPend.nome + '|' + pinPend.etapa + '|' + (pinPend.aviso || ''); if (b.dataset.k === k && ($('pinF') || pinPend.etapa !== 'entrar' && pinPend.etapa !== 'criar')) return; b.dataset.k = k; b.innerHTML = cardPin(); ligaPin(); return; }
   b.dataset.k = '';
   if (DIRETO) return renderDireto(b);
   if (!$('lgFind')) b.innerHTML = `<div style="display:grid;gap:10px"><h2 style="font-size:24px">Quem é você?</h2><p class="note">Escolha seu nome${PIN_URL ? ' e depois digite seu PIN' : ''}. Este aparelho vai lembrar.</p>
