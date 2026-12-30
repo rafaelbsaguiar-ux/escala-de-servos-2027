@@ -113,6 +113,12 @@ const TABS = {
     ['data','Data',['data']], ['pessoa','Pessoa',['pessoa','nome','pagante']], ['valor','Valor',['valor']], ['conta','Conta',['conta']], ['origem','Origem',['origem']] ] }
 };
 
+/* ---------- módulos (eventos.js, kids.js…) ----------
+   Cada arquivo faz (window.ATRIO_MODULOS ||= []).push({ id, abas, nav, demo, iniciar }). Só entra o que está ligado no config.js. */
+const MODS = (window.ATRIO_MODULOS || []).filter(m => ligado(m.id));
+for (const m of MODS) Object.assign(TABS, m.abas);
+let UI_MODS = [];
+
 /* ---------- camada de dados (Google ou demonstração) ---------- */
 let tok = null; try { tok = JSON.parse(sessionStorage.getItem('gestao-tok')); if (tok && tok.exp < Date.now()) tok = null; } catch {}
 let quem = sessionStorage.getItem('gestao-quem') || '';
@@ -151,7 +157,7 @@ const real = {
   async eventos(ini, fim){
     const id = encodeURIComponent(cfg('AGENDA_ID') || 'primary');
     const j = await gf(`https://www.googleapis.com/calendar/v3/calendars/${id}/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=${ini.toISOString()}&timeMax=${fim.toISOString()}`);
-    return (j.items || []).map(e => ({ titulo: e.summary || '(sem título)', ini: e.start.dateTime ? new Date(e.start.dateTime) : toDate(e.start.date), dia: !e.start.dateTime, local: e.location || '', link: e.htmlLink, desc: e.description || '' }));
+    return (j.items || []).map(e => ({ id: e.id, titulo: e.summary || '(sem título)', ini: e.start.dateTime ? new Date(e.start.dateTime) : toDate(e.start.date), dia: !e.start.dateTime, local: e.location || '', link: e.htmlLink, desc: e.description || '' }));
   }
 };
 
@@ -225,6 +231,7 @@ function demoStore(){
   S['Louvor - Equipe'] = [TABS.lequ.cols.map(c => c[1]), ...X.equipe().map(e => [...e, ''])];
   S['Louvor - Indisponibilidade'] = [TABS.lind.cols.map(c => c[1]), ['Elaine', vd(10), vd(16), 'Férias']];
   S['Louvor - Avisos'] = [TABS.lavi.cols.map(c => c[1]), [fmtD(hoje), 'Ensaio geral no sábado, às 16h, no templo.', '']];
+  for (const m of MODS){ for (const t of Object.values(m.abas || {})) S[t.titulo] = [t.cols.map(c => c[1])]; m.demo?.(S, vd); }
   return S;
 }
 const demo = {
@@ -239,7 +246,7 @@ const demo = {
   async apagarVarias(id, ls){ for (const l of [...ls].sort((a, b) => b - a)) await this.apagar(id, l); },
   async criarAbas(){},
   async eventos(ini, fim){
-    const ev = [], add = (dt, titulo, h, local) => { if (dt >= ini && dt < fim) ev.push({ titulo, ini: dt, dia: h == null, local: local || '', link: '#', desc: '' }); };
+    const ev = [], add = (dt, titulo, h, local) => { if (dt >= ini && dt < fim) ev.push({ id: '', titulo, ini: dt, dia: h == null, local: local || '', link: '#', desc: '' }); };
     for (let k = -40; k < 400; k++){
       const x = new Date(hoje); x.setDate(x.getDate() + k);
       if (x.getDay() === 0){ const a = new Date(x); a.setHours(18,30); add(a, 'Culto de celebração', 18, 'Templo'); }
@@ -334,7 +341,7 @@ async function entrar(){
 }
 function sair(silencioso){
   if (tok && window.google?.accounts?.oauth2) try { google.accounts.oauth2.revoke(tok.access_token); } catch {}
-  tok = null; quem = ''; sessionStorage.removeItem('gestao-tok'); sessionStorage.removeItem('gestao-quem'); sessionStorage.removeItem('gestao-fin');
+  tok = null; quem = ''; sessionStorage.removeItem('gestao-tok'); sessionStorage.removeItem('gestao-quem'); sessionStorage.removeItem('gestao-fin'); sessionStorage.removeItem('gestao-ag');
   db.carregado = false; db.abas = {}; ev.cache.clear();
   if (!silencioso) toast('Você saiu da conta Google.');
   render();
@@ -347,6 +354,7 @@ const NAV = [
   ['mes', 'Escalas', IC.escala, 'Cultos'], ['g-escala', 'Montar escala', IC.lapis, 'Cultos'], ['g-louvor', 'Louvor', IC.louvor, 'Cultos'], ['g-freq', 'Frequência', IC.freq, 'Cultos'], ['g-agenda', 'Agenda', IC.agenda, 'Cultos'],
   ['g-membros', 'Membresia', IC.membros, 'Pessoas'], ['g-aniver', 'Aniversariantes', IC.bolo, 'Pessoas'], ['g-amigos', 'Amigos do coração', IC.coracao, 'Pessoas'],
   ['g-trilha', TRILHA, IC.trilha, 'Pessoas'], ['g-cuidado', 'Núcleo de cuidado', IC.cuidado, 'Pessoas'], ['g-oracao', 'Pedidos de oração', IC.oracao, 'Pessoas'],
+  ...MODS.flatMap(m => m.nav || []),
   ['g-fin', 'Financeiro', IC.fin, 'Administração'], ['g-acesso', 'PINs da escala', IC.chave, 'Administração'], ['g-dados', 'Todos os dados', IC.planilha, 'Administração'], ['g-config', 'Configurar', IC.config, 'Administração']
 ].filter(n => telaLigada(n[0]));
 const ABAS_CEL = ['g-painel', 'mes', ligado('louvor') ? 'g-louvor' : 'g-membros'];
@@ -359,7 +367,7 @@ const abaCel = h => { const n = NAV.find(x => x[0] === h); return n ? linkNav(n)
 document.body.insertAdjacentHTML('afterbegin', `
 <aside class="side" id="gSide" aria-label="Menu do administrador">
   <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}</small></span></div>
-  <nav>${['', 'Cultos', 'Pessoas', 'Administração'].map(gr => (gr ? `<h6>${gr}</h6>` : '') + NAV.filter(n => n[3] === gr).map(linkNav).join('')).join('')}</nav>
+  <nav>${['', 'Cultos', 'Pessoas', 'Ministérios', 'Administração'].filter(gr => NAV.some(n => n[3] === gr)).map(gr => (gr ? `<h6>${gr}</h6>` : '') + NAV.filter(n => n[3] === gr).map(linkNav).join('')).join('')}</nav>
   <div class="foot"><div class="eu">${C.LOGO ? `<img src="${esc(C.LOGO)}" alt="">` : `<i class="av2">${esc(iniciais(IGR))}</i>`}<span>Administrador<small class="gConta"></small></span></div>
     <button data-sair class="gSairT" aria-label="Sair" title="Sair">${IC.sair}</button></div>
 </aside>
@@ -421,6 +429,7 @@ function listaBusca(){
     if (ligado('amigos')) for (const m of db.abas.amigos || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Amigos do coração', f: () => formAmigo(m) });
     if (ligado('louvor')) for (const m of db.abas.lmus || []) if (tem(m.nome, m.artista)) l.push({ ic: IC.louvor, t: m.nome, s: m.artista || 'Música', f: () => LV.abrirPalco([{ n: String(m.nome), tom: '' }], 0, cifraLv, infoLv()) });
   }
+  if (q && db.carregado) for (const m of UI_MODS) l.push(...(m.busca?.(tem) || []));
   achados = l.slice(0, 20);
   $('bRes').innerHTML = achados.map((x, i) => `<button data-achado="${i}"><i class="av2">${x.ic}</i><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span></button>`).join('') || `<p class="vazio">${logado() ? 'Nada encontrado.' : 'Nada encontrado. Entre com a conta Google para buscar pessoas.'}</p>`;
 }
@@ -629,6 +638,8 @@ async function telaPainel(){
   else if (nh.length) acao('#8a5200', IC.bolo, `${nh.length} aniversários hoje`, esc(nh.map(a => primeiro(a.r.nome)).join(', ')), '#g-aniver');
   if (L('amigos') && contatar.length) acao('#8a5200', IC.coracao, `${contatar.length} ${contatar.length > 1 ? 'visitantes aguardam' : 'visitante aguarda'} contato`, esc(contatar.slice(0, 3).map(r => primeiro(r.nome)).join(', ')) + (contatar.length > 3 ? ` e mais ${contatar.length - 3}` : ''), '#g-amigos');
   if (L('frequencia') && freq.length){ const d = new Date(hoje); d.setDate(d.getDate() - (d.getDay() || 7)); if (!freq.some(r => +toDate(r.data) === +d)) acao('#5a6581', IC.freq, 'Frequência de domingo sem registro', fmtD(d), '#g-freq'); }
+
+  for (const u of UI_MODS) u.atencao?.(acao);
 
   const kpi = (href, cor, ic, rot, v, sub) => `<a href="${href}"><i style="--c:${cor}">${ic}</i><span>${rot}</span><b>${v}</b><small>${sub}</small></a>`;
   const mp = MESES[pm].toLowerCase(), kp = [ kpi('#g-membros', 'var(--pri)', IC.membros, 'Membros ativos', ativos, `${mem.length} no cadastro`),
@@ -1852,6 +1863,7 @@ app().addEventListener('click', async e => {
   if (st.v === 'g-louvor' && cliqueLouvor(t)) return;
   if (st.v === 'g-escala' || t.closest('[data-ea]')) return cliqueEscala(t);
   if (st.v === 'g-dados' && !t.closest('[data-ed]')) return cliqueDados(t);
+  for (const m of UI_MODS) if (m.clique?.(t, e)) return;
   if (t.closest('[data-irprog]')){ st.dk = 'programas'; location.hash = '#g-dados'; return; }
   const nv = t.closest('[data-novo]');
   if (nv) return CRIAR[nv.dataset.novo]();
@@ -1884,6 +1896,13 @@ app().addEventListener('change', async e => {
   const r = acharA(s.dataset.sitsel); s.disabled = true;
   try { await salvar('amigos', r, { sit: s.value }); toast(`${primeiro(r.nome)}: ${s.value.toLowerCase()}.`); telaAmigos(); } catch (er) { toast('Não salvou: ' + er.message); s.disabled = false; }
 });
+
+/* liga os módulos: cada um recebe a caixa de ferramentas e devolve telas, formulários e cliques */
+const CAIXA = { APP, C, ANO, IC, DEMO, ligado, cfg, $, esc, fold, pad, MESES, DIAS, hoje, toDate, fmtD, isoD, toNum, brl, fone, zap, lista, mesmoMes, primeiro, iniciais,
+  TABS, FORMS, CRIAR, db, api, st, app, cab, lnk, mnav, quando, hora, avisoAbas, formulario, campo, carregar, salvar, incluirMuitos, apagarReg, acharA, nomesMembros, pronto, toast, folha,
+  render: () => render(), eventos, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea };
+UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};
+  Object.assign(TELAS, u.telas); Object.assign(FORMS, u.forms); Object.assign(CRIAR, u.criar); Object.assign(COLS_D, u.colunas); NOVOS.push(...(u.novos || [])); return u; });
 
 new MutationObserver(enxuga).observe(app(), { childList: true, subtree: true });
 addEventListener('hashchange', render);

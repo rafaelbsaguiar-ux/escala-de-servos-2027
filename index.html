@@ -935,7 +935,9 @@ window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NO
   poePessoas: l => { pessoas = l; }, esqueceProgramas: () => { programas = null; },
   pessoas: async () => { if (!pessoas.length) await carregaPessoas(); return pessoas; } };
 if (ADMIN) $('manifesto').href = '/atrio-admin.webmanifest';
-if (ADMIN){ const g = document.createElement('script'); g.src = '/gestao.js'; document.body.appendChild(g); }
+/* os módulos ligados entram antes do gestao.js, na ordem desta lista */
+const MODULOS = [['eventos', '/eventos.js'], ['start_kids', '/kids.js']];
+if (ADMIN) for (const src of [...MODULOS.filter(m => ligado(m[0])).map(m => m[1]), '/gestao.js']){ const g = document.createElement('script'); g.async = false; g.src = src; document.body.appendChild(g); }
 
 /* ---------- início ---------- */
 rota();
