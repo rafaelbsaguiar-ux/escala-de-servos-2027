@@ -107,7 +107,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-7';
+const VERSAO = '2026.12.30-8';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -200,7 +200,8 @@ const IC = {
   ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
 };
 let ADMIN = /[?&#]admin(\b|=|$)/i.test(location.href) || /\/admin\/?$/i.test(location.pathname);
-try { if (ADMIN) localStorage.setItem('escala-admin', '1'); else ADMIN = localStorage.getItem('escala-admin') === '1'; } catch {}
+/* o endereço decide: só /admin abre a área do administrador, mesmo no aparelho de quem é admin */
+try { localStorage.removeItem('escala-admin'); } catch {}
 const LS = 'escala' + ANO + (DEMO ? '-demo' : '');
 let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(LS+'-prefs')) || {}; } catch {}
 const hoje0 = new Date(); hoje0.setHours(0,0,0,0);
@@ -880,7 +881,7 @@ function render(){
   if (VS[state.v]) window.SERVO ? SERVO.tela(state.v, $('v-servo')) : $('v-servo').innerHTML = '<div class="card empty">Falta enviar o arquivo servo.js para o GitHub.</div>';
 }
 async function irMes(m, force){ state.m = m; render(); await carregaMes(m, force); if (state.m === m) render(); }
-function rota(){ const v = location.hash.slice(1), antes = state.v; if (v.startsWith('g-')) return; state.v = podeServo(v) ? v : ['inicio','mes','enviar','programas'].includes(v) && (v !== 'programas' || ligado(v)) ? v : ADMIN && !v ? 'mes' : 'inicio'; if (antes !== state.v) scrollTo(0, 0); render(); }
+function rota(){ if (!ADMIN && location.hash.startsWith('#g-')) history.replaceState(null, '', '#inicio'); const v = location.hash.slice(1), antes = state.v; if (v.startsWith('g-')) return; state.v = podeServo(v) ? v : ['inicio','mes','enviar','programas'].includes(v) && (v !== 'programas' || ligado(v)) ? v : ADMIN && !v ? 'mes' : 'inicio'; if (antes !== state.v) scrollTo(0, 0); render(); }
 
 /* ---------- eventos ---------- */
 addEventListener('hashchange', rota);
