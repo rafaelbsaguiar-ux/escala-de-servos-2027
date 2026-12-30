@@ -16,12 +16,12 @@ const DIA_MEIO = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábad
 /* LIDER: quem abriu foi um líder de ministério, com nome e PIN (endereço /lider). Só existem para ele as telas e abas dos ministérios dele.
    Isto só arruma a tela: quem confere a permissão, em cada leitura e gravação, é o Apps Script da igreja. */
 const LIDER = APP.LIDER || null;
-const MINS = { louvor: ['Louvor', 'Louvor', 'g-louvor'], start_kids: ['Ministério infantil', C.KIDS_NOME || 'Ministério infantil', 'g-kids'], eventos: ['Eventos', 'Eventos', 'g-eventos'], secretaria: ['Secretaria', 'Secretaria', 'g-agenda', 'g-aniver', 'g-amigos', 'g-trilha'] }; /* [nome na planilha, nome na tela, telas] */
+const MINS = { louvor: ['Louvor', 'Louvor', 'g-louvor'], start_kids: ['Ministério infantil', C.KIDS_NOME || 'Ministério infantil', 'g-kids'], eventos: ['Eventos', 'Eventos', 'g-eventos'], midia: ['Mídia', C.MIDIA_NOME || 'Mídia', 'g-midia'], secretaria: ['Secretaria', 'Secretaria', 'g-agenda', 'g-aniver', 'g-amigos', 'g-trilha'] }; /* [nome na planilha, nome na tela, telas] */
 const minsLigados = () => Object.keys(MINS).filter(m => m === 'secretaria' || ligado(m));
 /* de qual recurso depende cada aba da planilha e cada tela */
 const ABA_REC = { amigos: 'amigos', oracao: 'oracao', fin: 'financeiro', freq: 'frequencia', trilha: 'trilha', cuidado: 'cuidado', visitas: 'cuidado', dizimos: 'importar_imwplus', lesc: 'louvor', lres: 'louvor', lmus: 'louvor', lequ: 'louvor', lind: 'louvor', lavi: 'louvor', lids: 'lideres' };
 const TELA_REC = { 'g-amigos': 'amigos', 'g-oracao': 'oracao', 'g-fin': 'financeiro', 'g-freq': 'frequencia', 'g-trilha': 'trilha', 'g-cuidado': 'cuidado', 'g-agenda': 'agenda', 'g-louvor': 'louvor', 'g-lideres': 'lideres' };
-const abaLigada = k => LIDER ? (LIDER.edita.includes(TABS[k].titulo) || LIDER.le.includes(TABS[k].titulo)) && (!ABA_REC[k] || ligado(ABA_REC[k])) : k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]);
+const abaLigada = k => LIDER ? (LIDER.edita.includes(TABS[k].titulo) || LIDER.le.includes(TABS[k].titulo)) && (!ABA_REC[k] || ligado(ABA_REC[k])) : k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]) || (k === 'lind' && ligado('midia')); /* as datas avisadas valem para todos os ministérios */
 /* o líder vê, mas não altera (a Secretaria só consulta): somem os botões de mudar */
 const SO_LE = k => !!LIDER && !LIDER.edita.includes(TABS[k].titulo);
 const EDITA = !LIDER && ligado('editar_dados') && (DEMO || !!APP.PLANILHA_ID);
@@ -923,7 +923,7 @@ function mostraPin(nome, pin){
 /* ---------- LÍDERES: quem cuida de cada ministério pelo próprio nome e PIN ---------- */
 const minsDe = r => lista(r.mins).map(fold), nomesMin = r => minsLigados().filter(m => minsDe(r).includes(fold(MINS[m][0]))).map(m => MINS[m][1]).join(', ');
 const pinLider = nome => { const h = String((db.abas.pins || []).find(r => fold(r.nome) === fold(nome))?.hash || ''); return /^adm:/.test(h) ? 'enviado' : /^ok:/.test(h) ? 'ok' : ''; };
-const PODE = { louvor: 'escalas, repertório, equipe e avisos', start_kids: 'escala, lições, crianças e presença', eventos: 'eventos, tarefas, custos, parceiros e ideias' }, PODE_SEC = () => [ligado('agenda') && 'agenda', 'aniversariantes (nome e dia)', ligado('amigos') && 'amigos do coração', ligado('trilha') && TRILHA].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1');
+const PODE = { louvor: 'escalas, repertório, equipe e avisos', start_kids: 'escala, lições, crianças e presença', midia: 'escala, roteiro, checklists, pedidos de arte, equipamentos e equipe', eventos: 'eventos, tarefas, custos, parceiros e ideias' }, PODE_SEC = () => [ligado('agenda') && 'agenda', 'aniversariantes (nome e dia)', ligado('amigos') && 'amigos do coração', ligado('trilha') && TRILHA].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1');
 function telaLideres(){
   const l = (db.abas.lids || []).filter(r => r.nome).slice().sort((a, b) => String(a.nome).localeCompare(b.nome, 'pt')), pt = db.abas.pins ? pinLider : () => '';
   const li = r => { const p = pt(r.nome); return `<div class="li"><i class="av2">${esc(iniciais(r.nome))}</i><div class="tx"><b>${esc(r.nome)}</b><small>${esc(nomesMin(r) || 'Nenhum ministério marcado')}</small></div><span class="tag ${p === 'ok' ? 'ok' : p ? 'az' : 'am'}">${p === 'ok' ? 'Acesso ativo' : p ? 'Falta o primeiro acesso' : 'Falta enviar o PIN'}</span><button class="btn${p ? '' : ' pri'}" data-lidpin="${esc(r.nome)}">${p ? 'Novo PIN' : 'Criar PIN'}</button><button class="bl" data-ed="lids:${esc(r._aba)}:${r._linha}">Editar</button></div>`; };
@@ -941,7 +941,7 @@ async function formLider(r){
       const nome = r ? r.nome : ps.find(p => fold(p) === fold(o.nome)); if (!nome) throw new Error('escolha um nome que já está na escala.');
       if (!r && liderDe(nome)) throw new Error('essa pessoa já está na lista de líderes.');
       const sel = lista(o.mins).map(fold), mins = ms.filter(m => sel.includes(fold(MINS[m][1]))).map(m => MINS[m][0]).join(', '); if (!mins) throw new Error('marque pelo menos um ministério.');
-      if (!DEMO){ const s = await APP.pinApi({ acao: 'status', nome }); if (!(s.v >= (/Secretaria/.test(mins) ? 6 : 5))) throw new Error('falta atualizar o Apps Script da igreja.'); }
+      if (!DEMO){ const s = await APP.pinApi({ acao: 'status', nome }); if (!(s.v >= (/Mídia/.test(mins) ? 7 : /Secretaria/.test(mins) ? 6 : 5))) throw new Error('falta atualizar o Apps Script da igreja.'); }
       await salvar('lids', r, r ? { mins } : { nome, mins, desde: fmtD(hoje) });
       if (pinLider(nome)) toast('Acesso atualizado.'); else setTimeout(() => formPin(nome));
     }, onApagar: r && apagarReg(r) });
@@ -1372,7 +1372,7 @@ const novoId = () => 'L' + Date.now().toString(36) + 'x' + Math.random().toStrin
 /* leva os nomes para as linhas de Louvor da planilha da escala, para o Meu painel, a Escala do mês e o Quadro mostrarem o mesmo */
 async function levarParaEscala(data, equipe, daArea = a => fold(a).includes('louvor')){
   const d = toDate(data); if (DEMO || !APP.PLANILHA_ID || !d || d.getFullYear() !== ANO) return [];
-  if (LIDER){ const r = await lider.pede({ op: 'escala', min: daArea('louvor') ? 'louvor' : 'start_kids', data: fmtD(d), equipe }); mesesPub.clear(); return r.falta; }
+  if (LIDER){ const r = await lider.pede({ op: 'escala', min: daArea('louvor') ? 'louvor' : daArea('midia') ? 'midia' : 'start_kids', data: fmtD(d), equipe }); mesesPub.clear(); return r.falta; }
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${APP.PLANILHA_ID}`, aba = MESES[d.getMonth()];
   const v = (await gf(`${base}/values/${rng(aba, 'A1:AZ300')}?valueRenderOption=FORMATTED_VALUE`)).values || [];
   const ld = v.slice(0, 6).findIndex(r => r.some(c => /^\d{1,2}\/\d{1,2}(\/\d{4})?$/.test(String(c).trim())));

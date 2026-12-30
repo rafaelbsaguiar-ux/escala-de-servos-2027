@@ -105,11 +105,13 @@ async function apiDemo(q){
   if (q.acao === 'indisponivel'){ mem.ind.push({ de: q.de, ate: q.ate || q.de, motivo: q.motivo || '' }); return { ok: true }; }
   if (q.acao === 'disponivel'){ mem.ind = mem.ind.filter(x => !(x.de === q.de && x.ate === q.ate)); return { ok: true }; }
   if (q.acao === 'pedir_oracao') return { ok: true };
+  if (/^midia_/.test(q.acao)) return window.MIDIA.demoAcao(q);
   if (q.acao === 'kids_responder') return window.KIDS.demoResp(q);
   const D = k => { const d = new Date(hoje); d.setDate(d.getDate() + k); return d; };
   return { ok: true, ...({
     louvor: () => ({ escalas: demo.escalas(), respostas: mem.resp, musicas: demo.musicas(), indisp: mem.ind, avisos: [{ data: fmt(hoje), texto: 'Ensaio geral no sábado, às 16h, no templo.' }], euEquipe: true }),
     kids: () => window.KIDS.demoServo(),
+    midia: () => ({ ...window.MIDIA.demoServo(), indisp: mem.ind }),
     aniversariantes: () => ({ lista: [['Ana Paula',0],['Bruno',3],['Carla',9],['Diego',20],['Elaine',45]].map(([nome, k]) => ({ nome, d: D(k).getDate(), m: D(k).getMonth() + 1 })) }),
     oracao: () => ({ lista: [{ data: fmt(D(-2)), pedido: 'Pela saúde da minha mãe', area: 'Saúde física', nome: 'Carla' }, { data: fmt(D(-4)), pedido: 'Por um emprego novo', area: 'Trabalho', nome: '' }] }),
     agenda: () => ({ lista: [0,1,2,3].flatMap(k => [{ titulo: 'Culto de celebração', data: prox(0, k), hora: '18:30', local: 'Templo' }, { titulo: 'Reunião de líderes', data: prox(6, k), hora: '09:00', local: 'Sala 2' }]) })
@@ -138,9 +140,9 @@ const card = (t, p, b = '') => `<div class="card pick"><h2>${t}</h2><p class="no
 function tela(v, el){
   if (S.quem !== window.APP.eu()){ S.quem = window.APP.eu(); S.d = {}; S.erro = {}; }
   if (S.erro[v]){ el.innerHTML = { pin: card('Confirme seu PIN', 'Para abrir esta parte, digite seu PIN mais uma vez neste aparelho.', '<button class="btn pri" data-sv-pin>Digitar PIN</button>'), script: card('Falta um passo da liderança', 'O acesso dos servos precisa ser atualizado no Apps Script da igreja.'), aviso: card('Não disponível', esc(S.msg)), rede: card('Sem conexão', 'Não consegui carregar agora.', '<button class="btn pri" data-sv-re>Tentar de novo</button>') }[S.erro[v]]; return; }
-  if (v === 'kids' && !window.KIDS){ el.innerHTML = '<div class="card empty">Carregando…</div>'; return; }
+  if ((v === 'kids' && !window.KIDS) || (v === 'midia' && !window.MIDIA)){ el.innerHTML = '<div class="card empty">Carregando…</div>'; return; }
   if (!S.d[v]){ el.innerHTML = '<div class="card empty">Carregando…</div>'; carrega(v); return; }
-  el.innerHTML = { louvor: tLouvor, aniversarios: tAniver, oracao: tOracao, agenda: tAgenda, kids: window.KIDS?.tela }[v](S.d[v]);
+  el.innerHTML = { louvor: tLouvor, aniversarios: tAniver, oracao: tOracao, agenda: tAgenda, kids: window.KIDS?.tela, midia: window.MIDIA?.tela }[v](S.d[v]);
 }
 const cabS = (t, p) => `<div class="sv-h"><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
 const data = (d, on) => `<span class="sv-d${on ? ' on' : ''}"><b>${pad(d.getDate())}</b>${MESES[d.getMonth()].slice(0,3)}</span>`;
@@ -200,7 +202,7 @@ document.addEventListener('submit', e => {
   if (f.id === 'svInd'){ e.preventDefault(); envia(b, { acao: 'indisponivel', de: isoBr(v.de), ate: isoBr(v.ate) || isoBr(v.de), motivo: v.motivo }, 'Data avisada.', 'louvor'); }
   if (f.id === 'svOra'){ e.preventDefault(); envia(b, { acao: 'pedir_oracao', pedido: v.pedido }, 'Pedido enviado para a liderança.', 'oracao'); }
 });
-const limpa = () => { window.KIDS?.limpa(); S.d = {}; S.erro = {}; try { Object.keys(localStorage).filter(k => k === CH || k.startsWith('cifra:')).forEach(k => localStorage.removeItem(k)); } catch {} };
-window.SERVO = { tela, limpa, envia, dados: v => S.d[v], esqueceErros: () => { S.erro = {}; } };
+const limpa = () => { window.KIDS?.limpa(); window.MIDIA?.limpa(); S.d = {}; S.erro = {}; try { Object.keys(localStorage).filter(k => k === CH || k.startsWith('cifra:')).forEach(k => localStorage.removeItem(k)); } catch {} };
+window.SERVO = { tela, limpa, envia, api, dados: v => S.d[v], esqueceErros: () => { S.erro = {}; } };
 window.LOUVOR = { lerEquipe, gravaEquipe, lerRep, gravaRep, abrirPalco, cifraHtml, mudaTom, semi, TONS, demo, CIFRA_DEMO, http, limpo };
 })();

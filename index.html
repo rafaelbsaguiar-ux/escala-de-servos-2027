@@ -113,7 +113,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-16';
+const VERSAO = '2026.12.30-17';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -136,7 +136,8 @@ const RECURSOS = [
   { id: 'eventos', nome: 'Eventos: agenda, tarefas, equipe, custos, parceiros e ideias (só para o admin)', desde: '2026.12.30-10' },
   { id: 'instalar_app', nome: 'Aviso para instalar o app, com o passo a passo de cada aparelho', desde: '2026.12.30-11' },
   { id: 'start_kids', nome: 'Ministério infantil: escala, lições, planos de aula, crianças e presença (pede o Apps Script versão 4)', desde: '2026.12.30-12' },
-  { id: 'lideres', nome: 'Líderes cuidam do próprio ministério com nome e PIN (pede o Apps Script versão 5 e a opção de PIN novo)', desde: '2026.12.30-14' }
+  { id: 'lideres', nome: 'Líderes cuidam do próprio ministério com nome e PIN (pede o Apps Script versão 5 e a opção de PIN novo)', desde: '2026.12.30-14' },
+  { id: 'midia', nome: 'Mídia: escala, roteiro do culto, checklists, pedidos de arte e equipamentos (pede o Apps Script versão 7)', desde: '2026.12.30-17' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
@@ -160,7 +161,7 @@ document.querySelectorAll('[data-rec]').forEach(e => { if (!ligado(e.dataset.rec
    Quem guarda o PIN (só o hash) é um Apps Script da conta da igreja. Deixe vazio para voltar ao modo "escolher o nome". */
 const PIN_URL = DEMO ? '' : String(C.PIN_URL || '').trim();
 if (C.LOGO){ const im = new Image(); im.src = C.LOGO; im.alt = C.NOME || ''; im.style.cssText = 'max-height:64px;max-width:180px;object-fit:contain'; document.querySelector('.lgc').prepend(im); }
-const VS = { louvor: ['louvor', 'Louvor'], aniversarios: ['servo_aniversariantes', 'Aniversariantes'], oracao: ['servo_oracao', 'Pedidos de oração'], agenda: ['servo_agenda', 'Agenda'], kids: ['start_kids', C.KIDS_NOME || 'Ministério infantil'] };
+const VS = { louvor: ['louvor', 'Louvor'], aniversarios: ['servo_aniversariantes', 'Aniversariantes'], oracao: ['servo_oracao', 'Pedidos de oração'], agenda: ['servo_agenda', 'Agenda'], kids: ['start_kids', C.KIDS_NOME || 'Ministério infantil'], midia: ['midia', C.MIDIA_NOME || 'Mídia'] };
 const podeServo = v => !!VS[v] && !ADMIN && ligado(VS[v][0]) && (DEMO || !!PIN_URL);
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -207,6 +208,7 @@ const IC = {
   freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
   louvor: I('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
   kids: I('<circle cx="12" cy="13" r="8.5"/><path d="M12 4.5c0-1.6 1-2.5 2.5-2.5M8.8 15.5c1.8 2 4.6 2 6.4 0M9 11.5h.01M15 11.5h.01"/>'),
+  midia: I('<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>'),
   trilha: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
   cuidado: I('<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8L14.4 13"/><path d="m2 15 6 6"/>'),
   ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
@@ -302,7 +304,7 @@ async function pinApi(q){
   if (!r.ok) throw new Error('rede'); return r.json();
 }
 /* ---------- líderes de ministério ---------- */
-const NOME_MIN = { louvor: 'Louvor', start_kids: C.KIDS_NOME || 'Ministério infantil', eventos: 'Eventos', secretaria: 'Secretaria' }, minOk = m => m === 'secretaria' || ligado(m);
+const NOME_MIN = { louvor: 'Louvor', start_kids: C.KIDS_NOME || 'Ministério infantil', eventos: 'Eventos', midia: C.MIDIA_NOME || 'Mídia', secretaria: 'Secretaria' }, minOk = m => m === 'secretaria' || ligado(m);
 const lidera = () => ligado('lideres') && state.eu ? state.lidera.filter(m => NOME_MIN[m] && minOk(m)) : [];
 const nomesLidera = () => lidera().map(m => NOME_MIN[m]).join(', ').replace(/, ([^,]*)$/, ' e $1');
 const URL_LIDER = '/lider' + (DEMO ? '?demo' : '');
@@ -381,7 +383,7 @@ function meusServicos(nome, list){
 }
 
 /* ---------- menu do servo ---------- */
-const NAV_S = [['inicio', 'Início', IC.casa], ['mes', 'Escala do mês', IC.escala, 'Escala'], ['louvor', 'Louvor', IC.louvor], ['agenda', 'Agenda', IC.agenda], ['kids', VS.kids[1], IC.kids, 'Kids'], ['aniversarios', 'Aniversariantes', IC.bolo], ['oracao', 'Pedidos de oração', IC.oracao], ['programas', MENU_PROG, IC.trilha]]
+const NAV_S = [['inicio', 'Início', IC.casa], ['mes', 'Escala do mês', IC.escala, 'Escala'], ['louvor', 'Louvor', IC.louvor], ['agenda', 'Agenda', IC.agenda], ['kids', VS.kids[1], IC.kids, 'Kids'], ['midia', VS.midia[1], IC.midia], ['aniversarios', 'Aniversariantes', IC.bolo], ['oracao', 'Pedidos de oração', IC.oracao], ['programas', MENU_PROG, IC.trilha]]
   .filter(n => VS[n[0]] ? podeServo(n[0]) : n[0] !== 'programas' || ligado('programas'));
 const TAB_S = NAV_S.length > 5 ? 4 : NAV_S.length;
 /* janela que sobe de baixo no celular: menu completo, busca e "novo" */
@@ -865,7 +867,7 @@ async function entraDireto(){
       if (!nome && a.opcoes.length > 6) return falha('Há várias pessoas com esse nome. Digite também o sobrenome.', 'lgNome');
       if (!nome){ op.innerHTML = `<b>${a.opcoes.length > 1 ? 'Qual destes é você?' : 'Este é você?'}</b>${a.opcoes.map(n => `<button type="button" class="btn" data-lgsou="${esc(n)}">${esc(semTit(n))}</button>`).join('')}<button type="button" class="lk" data-lgnao>${a.opcoes.length > 1 ? 'Nenhum destes' : 'Não sou eu'}</button>`; op.querySelector('button').focus(); return; }
     }
-    if (DEMO){ state.eu = nome; state.lidera = ['louvor', 'start_kids']; savePrefs(); render(); return; }
+    if (DEMO){ state.eu = nome; state.lidera = ['louvor', 'start_kids', 'midia']; savePrefs(); render(); return; }
     let r = await pinApi({ acao: 'entrar', nome, pin });
     if (r.temPin === false){ pinVolta = location.hash.slice(1); pinPend = { nome, pin, etapa: 'criar' }; render(); return; }
     if (!r.ok) return falha(r.erro === 'PIN incorreto.' ? 'PIN incorreto. Se esqueceu, peça ajuda à liderança.' : r.erro || 'Não deu certo.', 'lgPin');
@@ -959,8 +961,9 @@ window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NO
   poePessoas: l => { pessoas = l; }, esqueceProgramas: () => { programas = null; },
   pessoas: async () => { if (!pessoas.length) await carregaPessoas(); return pessoas; } };
 /* os módulos ligados entram antes do gestao.js, na ordem desta lista */
-const MODULOS = [['eventos', '/eventos.js'], ['start_kids', '/kids.js']];
-if (!ADMIN && ligado('start_kids')){ const k = document.createElement('script'); k.src = '/kids.js'; document.body.appendChild(k); }
+const VS_MOD = ['start_kids', 'midia']; /* os que também têm tela para os servos */
+const MODULOS = [['eventos', '/eventos.js'], ['start_kids', '/kids.js'], ['midia', '/midia.js']];
+if (!ADMIN) for (const [id, src] of MODULOS) if (VS_MOD.includes(id) && ligado(id)){ const k = document.createElement('script'); k.src = src; document.body.appendChild(k); }
 const abreGestao = () => { for (const src of [...MODULOS.filter(m => ligado(m[0])).map(m => m[1]), '/gestao.js']){ const g = document.createElement('script'); g.async = false; g.src = src; document.body.appendChild(g); } };
 if (ADMIN && !LIDER) abreGestao();
 /* sem PIN neste aparelho, PIN trocado ou acesso retirado: volta para a tela dos servos */
@@ -968,7 +971,7 @@ window.APP.sairLider = r => { state.lidera = []; if (!r || r.sessao === false){ 
 async function abreLider(){
   document.body.classList.add('gv'); $('lidA')?.remove();
   document.body.insertAdjacentHTML('beforeend', '<div class="carreg" id="lidA">Abrindo seu ministério…</div>');
-  if (DEMO){ const ms = ['louvor', 'start_kids', 'eventos', 'secretaria'].filter(minOk); APP.LIDER = { nome: state.eu || 'Ana Paula', mins: ms, edita: ['Louvor - Escalas', 'Louvor - Músicas', 'Louvor - Equipe', 'Louvor - Indisponibilidade', 'Louvor - Avisos', 'Kids - Escalas', 'Kids - Lições', 'Kids - Crianças', 'Kids - Turmas', 'Kids - Presenças', 'Kids - Equipe', 'Kids - Ocorrências', 'Eventos', 'Eventos - Tarefas', 'Eventos - Equipe', 'Eventos - Custos', 'Eventos - Parceiros', 'Eventos - Ideias'], le: ['Louvor - Respostas', 'Kids - Respostas', 'Membros', 'Amigos do coração', C.TRILHA_NOME || 'Trilha de discipulado'] }; $('lidA').remove(); return abreGestao(); }
+  if (DEMO){ const ms = ['louvor', 'start_kids', 'midia', 'eventos', 'secretaria'].filter(minOk); APP.LIDER = { nome: state.eu || 'Ana Paula', mins: ms, edita: ['Louvor - Escalas', 'Louvor - Músicas', 'Louvor - Equipe', 'Louvor - Indisponibilidade', 'Louvor - Avisos', 'Kids - Escalas', 'Kids - Lições', 'Kids - Crianças', 'Kids - Turmas', 'Kids - Presenças', 'Kids - Equipe', 'Kids - Ocorrências', 'Mídia - Escalas', 'Mídia - Equipe', 'Mídia - Checklists', 'Mídia - Pedidos', 'Mídia - Equipamentos', 'Eventos', 'Eventos - Tarefas', 'Eventos - Equipe', 'Eventos - Custos', 'Eventos - Parceiros', 'Eventos - Ideias'], le: ['Louvor - Respostas', 'Kids - Respostas', 'Mídia - Respostas', 'Mídia - Conferências', 'Membros', 'Amigos do coração', C.TRILHA_NOME || 'Trilha de discipulado'] }; $('lidA').remove(); return abreGestao(); }
   if (!PIN_URL || !state.eu || !state.chave) return APP.sairLider();
   try {
     const r = await pinApi({ acao: 'gestao', op: 'abrir', nome: state.eu, chave: state.chave });

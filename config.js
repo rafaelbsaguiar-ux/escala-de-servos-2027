@@ -32,6 +32,7 @@ window.IGREJA = {
     "eventos": true,
     "instalar_app": true,
     "start_kids": true,
+    "midia": true,
     "lideres": true
   },
   "KIDS_NOME": "Start Kids",
