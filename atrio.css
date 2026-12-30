@@ -591,3 +591,13 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;font-weight:700
 .evid{display:grid;gap:14px}.evid b{font-size:17px;font-weight:800}.evid p{margin:4px 0}.evid .tx>*{display:block}.evid small{color:var(--mute);font-size:14px}
 .ano li .lk{margin:0;padding:0;min-height:0;text-align:left;font-size:14px}
 @media(max-width:760px){.evs{grid-template-columns:minmax(0,1fr)}.flt .seg.evn{width:100%}.flt .seg.evn button{flex:1 1 auto;padding:0 5px;font-size:13.5px;justify-content:center}}
+
+/* ---------- instalar o app ---------- */
+.sem-instalar :is([data-instalar],.insc){display:none!important}
+.side .foot:has([data-instalar]){flex-wrap:wrap}.side .foot>[data-instalar]{width:100%;flex:none;justify-content:flex-start;padding:0 12px}
+.insc{display:flex;align-items:center;gap:14px;padding:16px 18px}.insc img{width:44px;height:44px;border-radius:12px;flex:none}.insc>div{flex:1}.insc b{display:block;line-height:1.3}.insc small{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.insx{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:24px;line-height:1;padding:0;margin:0 -10px 0 -8px;flex:none}
+.ins{display:grid;gap:20px}.ins h3{font-size:16px;font-weight:700;color:var(--mute)}.ins .note{margin:0}
+.ins ol{list-style:none;margin:0;padding:0;display:grid;gap:20px;counter-reset:p}.ins li{counter-increment:p;display:flex;gap:14px;font-size:16.5px;line-height:1.5}
+.ins li::before{content:counter(p);flex:none;width:34px;height:34px;border-radius:50%;background:var(--pri-s);color:var(--pri);font-weight:800;display:grid;place-items:center}.ins li span{padding-top:4px}.ins li svg{color:var(--pri);vertical-align:-4px}
+@media(max-width:900px){.insc small{display:none}.insc{padding:16px}}

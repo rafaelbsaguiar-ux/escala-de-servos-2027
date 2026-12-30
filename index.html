@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Átrio App</title>
 <script src="/config.js"></script>
+<script src="/instalar.js"></script>
 <script src="/servo.js"></script>
 <meta name="theme-color" content="#f2f5fc">
 <meta name="application-name" content="Átrio">
@@ -24,7 +25,7 @@
 <aside class="side" id="sSide" aria-label="Menu">
   <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small data-igreja></small></span></div>
   <nav id="sNav"></nav>
-  <div class="foot"><div class="eu"><i class="av2" id="sAv">?</i><span id="sNome"></span></div><button data-sair-servo aria-label="Sair" title="Sair"></button></div>
+  <div class="foot"><div id="sInst"></div><div class="eu"><i class="av2" id="sAv">?</i><span id="sNome"></span></div><button data-sair-servo aria-label="Sair" title="Sair"></button></div>
 </aside>
 <nav class="tabs" id="sTabs" aria-label="Menu principal"></nav>
 <section id="login" aria-label="Entrar">
@@ -106,7 +107,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-10';
+const VERSAO = '2026.12.30-11';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -126,7 +127,8 @@ const RECURSOS = [
   { id: 'editar_dados', nome: 'Editar a escala, as pessoas e todos os dados pelo app', desde: '2026.12.30-6' },
   { id: 'login_direto', nome: 'Entrada dos servos digitando nome e PIN, sem lista de nomes', desde: '2026.12.30-7' },
   { id: 'definir_pin', nome: 'Admin define um PIN novo para quem esqueceu (pede o Apps Script versão 3)', desde: '2026.12.30-9' },
-  { id: 'eventos', nome: 'Eventos: agenda, tarefas, equipe, custos, parceiros e ideias (só para o admin)', desde: '2026.12.30-10' }
+  { id: 'eventos', nome: 'Eventos: agenda, tarefas, equipe, custos, parceiros e ideias (só para o admin)', desde: '2026.12.30-10' },
+  { id: 'instalar_app', nome: 'Aviso para instalar o app, com o passo a passo de cada aparelho', desde: '2026.12.30-11' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
@@ -372,8 +374,9 @@ if (!ADMIN){
   $('sNav').innerHTML = NAV_S.map(([h, t, ic]) => `<a href="#${h}" data-sv="${h}">${ic}${esc(t)}</a>`).join('');
   $('sTabs').innerHTML = NAV_S.slice(0, TAB_S).map(([h, t, ic, c]) => `<a href="#${h}" data-sv="${h}">${ic}${esc(c || t)}</a>`).join('') + (NAV_S.length > 5 ? `<button data-sv-mais>${IC.grade}Mais</button>` : '');
   document.querySelector('[data-sair-servo]').innerHTML = IC.sair;
+  $('sInst').outerHTML = window.INSTALAR?.linha() || '';
 } else for (const id of ['sTop', 'sSide', 'sTabs']) $(id).remove();
-const maisServo = () => folha('Menu', grade(NAV_S) + `<div class="fl"><button data-sair-servo>${IC.sair}Sair (${esc(semTit(state.eu))})</button></div>`);
+const maisServo = () => folha('Menu', grade(NAV_S) + `<div class="fl">${window.INSTALAR?.linha() || ''}<button data-sair-servo>${IC.sair}Sair (${esc(semTit(state.eu))})</button></div>`);
 
 /* ---------- topo ---------- */
 function renderTopo(){
@@ -422,7 +425,7 @@ function renderInicio(){
   const vaz = new Date(ANO, state.m, 1).getDay(), nd = new Date(ANO, state.m + 1, 0).getDate(), hj = hoje0.getFullYear() === ANO && hoje0.getMonth() === state.m ? hoje0.getDate() : 0;
   const cal = `<div class="mini">${['D','S','T','Q','Q','S','S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vaz)}${Array.from({ length: nd }, (_, i) => i + 1).map(d => `<span class="${ids.has(d) ? 'eu2' : cd.has(d) ? 'cu' : ''}${d === hj ? ' hj' : ''}">${d}</span>`).join('')}</div><div class="lgd"><span><i style="background:var(--pri)"></i>Você serve</span><span><i style="background:var(--pri-m)"></i>Culto</span></div>`;
   const extra = ADMIN ? [] : NAV_S.slice(TAB_S);
-  box.innerHTML = `<div class="home"><div>${capa}${extra.length ? `<nav class="atal" aria-label="Atalhos">${extra.map(([h, t, ic]) => `<a href="#${h}"><i>${ic}</i>${esc(t)}</a>`).join('')}</nav>` : ''}
+  box.innerHTML = `<div class="home"><div>${capa}${ADMIN ? '' : window.INSTALAR?.cartao() || ''}${extra.length ? `<nav class="atal" aria-label="Atalhos">${extra.map(([h, t, ic]) => `<a href="#${h}"><i>${ic}</i>${esc(t)}</a>`).join('')}</nav>` : ''}
     <section class="card mes"><header><h2>Minhas escalas<span class="so-pc"> em ${mes}</span></h2><div class="mnv so-cel"><button data-mes="-1" aria-label="Mês anterior"${state.m === 0 ? ' disabled' : ''}>‹</button><b>${MESES[state.m]}</b><button data-mes="1" aria-label="Próximo mês"${state.m === 11 ? ' disabled' : ''}>›</button></div></header>${meus.length ? `<ul class="me">${itens}</ul>` : `<p class="vazio">Você não está na escala de ${mes}.</p>`}</section>
     <p class="note so-cel dica">Se não puder servir em alguma data, avise a liderança o quanto antes.</p></div>
     <div class="so-pc"><section class="gcard"><h2>${MESES[state.m]}</h2>${cal}</section>

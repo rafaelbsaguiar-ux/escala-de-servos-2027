@@ -368,7 +368,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 <aside class="side" id="gSide" aria-label="Menu do administrador">
   <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}</small></span></div>
   <nav>${['', 'Cultos', 'Pessoas', 'Ministérios', 'Administração'].filter(gr => NAV.some(n => n[3] === gr)).map(gr => (gr ? `<h6>${gr}</h6>` : '') + NAV.filter(n => n[3] === gr).map(linkNav).join('')).join('')}</nav>
-  <div class="foot"><div class="eu">${C.LOGO ? `<img src="${esc(C.LOGO)}" alt="">` : `<i class="av2">${esc(iniciais(IGR))}</i>`}<span>Administrador<small class="gConta"></small></span></div>
+  <div class="foot">${window.INSTALAR?.linha() || ''}<div class="eu">${C.LOGO ? `<img src="${esc(C.LOGO)}" alt="">` : `<i class="av2">${esc(iniciais(IGR))}</i>`}<span>Administrador<small class="gConta"></small></span></div>
     <button data-sair class="gSairT" aria-label="Sair" title="Sair">${IC.sair}</button></div>
 </aside>
 <div class="topo noprint" id="gTop"><span class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}${DEMO ? ' · demonstração' : ''}</small></span></span>
@@ -380,7 +380,7 @@ document.querySelector('.app').insertAdjacentHTML('afterend', `<main id="gApp" a
 <dialog id="gDlg" aria-labelledby="gDlgT"><form class="frm" id="gFrm" method="dialog"></form></dialog>`);
 const urlGestao = () => cfg('GESTAO_ID') && !DEMO ? `https://docs.google.com/spreadsheets/d/${cfg('GESTAO_ID')}/edit` : '';
 const conta = () => DEMO ? 'Modo demonstração' : quem || 'Sem conta Google', rotSair = () => tok ? 'Sair da conta Google' : 'Sair do modo admin';
-const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() && !EDITA ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
+const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() && !EDITA ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}${window.INSTALAR?.linha() || ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
 function sairAdmin(){ $('folha').close(); if (tok) sair(); else { location.href = location.pathname.replace(/\/admin\/?$/i, '/'); } }
 
 /* novo registro: o mesmo menu no botão do computador e no + do celular */

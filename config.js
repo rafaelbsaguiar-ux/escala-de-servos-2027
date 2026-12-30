@@ -29,7 +29,8 @@ window.IGREJA = {
     "editar_dados": true,
     "login_direto": true,
     "definir_pin": true,
-    "eventos": true
+    "eventos": true,
+    "instalar_app": true
   },
   "FIN_PIN_SAL": "imw-engenho-fin",
   "FIN_PIN_HASH": "c8102e188acfe39333e6af02fcc2f95d0c643e7a2172d23c804089f960417693",
