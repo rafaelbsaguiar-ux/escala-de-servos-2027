@@ -113,7 +113,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-17';
+const VERSAO = '2026.12.30-18';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -208,14 +208,16 @@ const IC = {
   freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
   louvor: I('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
   kids: I('<circle cx="12" cy="13" r="8.5"/><path d="M12 4.5c0-1.6 1-2.5 2.5-2.5M8.8 15.5c1.8 2 4.6 2 6.4 0M9 11.5h.01M15 11.5h.01"/>'),
+  eventos: I('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m12 12.5 1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/>'),
   midia: I('<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/>'),
   trilha: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
   cuidado: I('<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8L14.4 13"/><path d="m2 15 6 6"/>'),
   ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
 };
-/* /lider abre só o ministério de quem entrou com nome e PIN. Usa a mesma área de gestão, com os dados que o Apps Script liberar */
-const LIDER = ligado('lideres') && /\/lider\/?$/i.test(location.pathname);
-let ADMIN = LIDER || /[?&#]admin(\b|=|$)/i.test(location.href) || /\/admin\/?$/i.test(location.pathname);
+/* /lider é a mesma tela dos servos: só pede para abrir, depois do PIN, o ministério que a pessoa cuida */
+let irLider = false; try { irLider = sessionStorage.getItem('ir-lider') === '1'; sessionStorage.removeItem('ir-lider'); } catch {}
+if (/\/lider\/?$/i.test(location.pathname)){ irLider = ligado('lideres'); history.replaceState(null, '', '/' + location.search + location.hash); }
+let ADMIN = /[?&#]admin(\b|=|$)/i.test(location.href) || /\/admin\/?$/i.test(location.pathname);
 /* o endereço decide: só /admin abre a área do administrador, mesmo no aparelho de quem é admin */
 try { localStorage.removeItem('escala-admin'); } catch {}
 const LS = 'escala' + ANO + (DEMO ? '-demo' : '');
@@ -306,10 +308,17 @@ async function pinApi(q){
 /* ---------- líderes de ministério ---------- */
 const NOME_MIN = { louvor: 'Louvor', start_kids: C.KIDS_NOME || 'Ministério infantil', eventos: 'Eventos', midia: C.MIDIA_NOME || 'Mídia', secretaria: 'Secretaria' }, minOk = m => m === 'secretaria' || ligado(m);
 const lidera = () => ligado('lideres') && state.eu ? state.lidera.filter(m => NOME_MIN[m] && minOk(m)) : [];
-const nomesLidera = () => lidera().map(m => NOME_MIN[m]).join(', ').replace(/, ([^,]*)$/, ' e $1');
-const URL_LIDER = '/lider' + (DEMO ? '?demo' : '');
-/* quem abriu o link /lider sem ter entrado volta para lá depois do PIN */
-function vaiGerir(){ let q = ''; try { q = sessionStorage.getItem('ir-lider'); sessionStorage.removeItem('ir-lider'); } catch {} if (!q || !lidera().length) return false; location.href = URL_LIDER; return true; }
+/* telas de gestão de quem cuida de um ministério: [endereço, nome, ícone, nome curto]. Ficam no mesmo menu dos servos */
+const TELAS_MIN = { louvor: [['g-louvor', 'Louvor', IC.louvor]], start_kids: [['g-kids', NOME_MIN.start_kids, IC.kids]], midia: [['g-midia', NOME_MIN.midia, IC.midia]], eventos: [['g-eventos', 'Eventos', IC.eventos]],
+  secretaria: [['g-agenda', 'Agenda', IC.agenda, 'agenda'], ['g-aniver', 'Aniversariantes', IC.bolo, 'servo_aniversariantes'], ['g-amigos', 'Amigos do coração', IC.coracao, 'amigos'], ['g-trilha', C.TRILHA_NOME || 'Trilha de discipulado', IC.trilha, 'trilha']] };
+const telasMin = () => lidera().flatMap(m => TELAS_MIN[m]).filter(t => !t[3] || t[0] === 'g-aniver' || ligado(t[3]));
+/* depois do PIN: arruma o menu, já busca os dados do ministério e, se veio pelo link /lider, abre a gestão */
+function entrou(){
+  if (APP.LIDER && APP.LIDER.nome !== state.eu){ location.replace('/' + (DEMO ? '?demo' : '')); return true; }
+  montaMenu(); if (!lidera().length) return false;
+  preparaLider(); if (!irLider) return false;
+  irLider = false; pinPend = null; lgSel = { t: '', nome: '' }; window.SERVO?.esqueceErros(); $('lgBody').innerHTML = ''; location.hash = telasMin()[0][0]; render(); return true;
+}
 let pinVolta = '', pinPend = null; // { nome, tem, etapa: 'carregando'|'entrar'|'criar' }
 async function iniciarPin(nome, volta = ''){
   pinVolta = volta; pinPend = { nome, etapa: 'carregando' }; state.v = 'inicio'; location.hash = 'inicio'; render();
@@ -336,7 +345,7 @@ function ligaPin(){
     if (a !== b){ if (p.pin){ pinPend = { nome: p.nome, etapa: 'criar', aviso: 'Os PINs não são iguais. Escolha de novo.' }; render(); } else er.textContent = 'Os dois PINs não são iguais.'; return; }
     bt.disabled = true; bt.textContent = 'Conferindo…'; er.textContent = '';
     try { const r = await pinApi({ acao: p.etapa === 'criar' ? 'criar' : 'entrar', nome: p.nome, pin: a });
-      if (r.ok){ state.eu = r.nome || p.nome; state.chave = r.chave || ''; state.lidera = r.lidera || []; savePrefs(); if (vaiGerir()) return; pinPend = null; window.SERVO?.esqueceErros(); if (pinVolta) location.hash = pinVolta; render(); return; }
+      if (r.ok){ state.eu = r.nome || p.nome; state.chave = r.chave || ''; state.lidera = r.lidera || []; savePrefs(); if (entrou()) return; pinPend = null; window.SERVO?.esqueceErros(); if (pinVolta) location.hash = pinVolta; render(); return; }
       if (r.temPin === false){ pinPend.etapa = 'criar'; render(); return; }
       er.textContent = r.erro || 'Não deu certo.'; }
     catch { er.textContent = 'Sem conexão agora. Tente de novo.'; }
@@ -385,19 +394,28 @@ function meusServicos(nome, list){
 /* ---------- menu do servo ---------- */
 const NAV_S = [['inicio', 'Início', IC.casa], ['mes', 'Escala do mês', IC.escala, 'Escala'], ['louvor', 'Louvor', IC.louvor], ['agenda', 'Agenda', IC.agenda], ['kids', VS.kids[1], IC.kids, 'Kids'], ['midia', VS.midia[1], IC.midia], ['aniversarios', 'Aniversariantes', IC.bolo], ['oracao', 'Pedidos de oração', IC.oracao], ['programas', MENU_PROG, IC.trilha]]
   .filter(n => VS[n[0]] ? podeServo(n[0]) : n[0] !== 'programas' || ligado('programas'));
-const TAB_S = NAV_S.length > 5 ? 4 : NAV_S.length;
 /* janela que sobe de baixo no celular: menu completo, busca e "novo" */
 function folha(titulo, corpo){ $('folhaC').innerHTML = `<h2 id="folhaT">${titulo}</h2>${corpo}`; if (!$('folha').open) $('folha').showModal(); }
 $('folha').addEventListener('click', e => { if (e.target === $('folha') || e.target.closest('[data-fecha-folha],a')) $('folha').close(); });
 const grade = l => `<div class="gr">${l.map(([h, t, ic]) => `<a href="#${h}"${location.hash.slice(1) === h ? ' aria-current="page"' : ''}><i>${ic}</i>${esc(t)}</a>`).join('')}</div>`;
+/* o menu do líder é o do servo, sempre inteiro, mais o que ele cuida. Agenda e Aniversariantes da Secretaria tomam o lugar das versões simples */
+const TROCA = { agenda: 'g-agenda', aniversarios: 'g-aniver' };
+function menuServo(){ const g = telasMin(), tem = h => g.find(t => t[0] === h); return { base: NAV_S.map(n => tem(TROCA[n[0]]) ? [TROCA[n[0]], n[1], n[2], n[3]] : n), cuida: g.filter(t => !Object.keys(TROCA).some(k => TROCA[k] === t[0] && NAV_S.some(n => n[0] === k))) }; }
+const rotCuida = t => ['g-louvor', 'g-kids', 'g-midia', 'g-eventos'].includes(t[0]) ? 'Gerenciar ' + t[1] : t[1];
+let menuK = null, naBarra = [];
+function montaMenu(){
+  if (ADMIN) return; const { base: b, cuida } = menuServo(), k = b.concat(cuida).map(n => n[0]).join(); if (k === menuK) return; menuK = k;
+  const a = (n, t) => `<a href="#${n[0]}" data-sv="${n[0]}">${n[2]}${esc(t)}</a>`, mais = b.length + cuida.length > 5, barra = cuida.length ? b.slice(0, 3) : b.slice(0, mais ? 4 : 5);
+  naBarra = [...barra, ...cuida.slice(0, 1)].map(n => n[0]);
+  $('sNav').innerHTML = b.map(n => a(n, n[1])).join('') + (cuida.length ? '<h6>Você cuida</h6>' + cuida.map(n => a(n, rotCuida(n))).join('') : '');
+  $('sTabs').innerHTML = barra.map(n => a(n, n[3] || n[1])).join('') + (cuida.length ? `<a href="#${cuida[0][0]}" data-sv="${cuida[0][0]}">${IC.lapis}${rotCuida(cuida[0]) === cuida[0][1] ? esc(cuida[0][1].split(' ')[0]) : 'Gerenciar'}</a>` : '') + (mais ? `<button data-sv-mais>${IC.grade}Mais</button>` : '');
+}
 if (!ADMIN){
-  $('sNav').innerHTML = NAV_S.map(([h, t, ic]) => `<a href="#${h}" data-sv="${h}">${ic}${esc(t)}</a>`).join('');
-  $('sTabs').innerHTML = NAV_S.slice(0, TAB_S).map(([h, t, ic, c]) => `<a href="#${h}" data-sv="${h}">${ic}${esc(c || t)}</a>`).join('') + (NAV_S.length > 5 ? `<button data-sv-mais>${IC.grade}Mais</button>` : '');
+  montaMenu();
   document.querySelector('[data-sair-servo]').innerHTML = IC.sair;
-  $('sNav').insertAdjacentHTML('beforeend', `<a href="${URL_LIDER}" id="sGer" hidden></a>`);
   $('sInst').outerHTML = window.INSTALAR?.linha() || '';
 } else for (const id of ['sTop', 'sSide', 'sTabs']) $(id).remove();
-const maisServo = () => folha('Menu', grade(NAV_S) + `<div class="fl">${lidera().length ? `<a href="${URL_LIDER}">${IC.lapis}Gerenciar ${esc(nomesLidera())}</a>` : ''}${window.INSTALAR?.linha() || ''}<button data-sair-servo>${IC.sair}Sair (${esc(semTit(state.eu))})</button></div>`);
+const maisServo = () => { const { base: b, cuida } = menuServo(); folha('Menu', grade(b) + (cuida.length ? `<h3 class="cuida">Você cuida</h3>${grade(cuida.map(n => [n[0], rotCuida(n), n[2]]))}` : '') + `<div class="fl">${window.INSTALAR?.linha() || ''}<button data-sair-servo>${IC.sair}Sair (${esc(semTit(state.eu))})</button></div>`); };
 
 /* ---------- topo ---------- */
 function renderTopo(){
@@ -445,8 +463,8 @@ function renderInicio(){
   const mins = [...new Set(meus.map(s => s.a.id))], ids = new Set(meus.map(s => s.cu.d)), cd = new Set(list.map(c => c.d));
   const vaz = new Date(ANO, state.m, 1).getDay(), nd = new Date(ANO, state.m + 1, 0).getDate(), hj = hoje0.getFullYear() === ANO && hoje0.getMonth() === state.m ? hoje0.getDate() : 0;
   const cal = `<div class="mini">${['D','S','T','Q','Q','S','S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vaz)}${Array.from({ length: nd }, (_, i) => i + 1).map(d => `<span class="${ids.has(d) ? 'eu2' : cd.has(d) ? 'cu' : ''}${d === hj ? ' hj' : ''}">${d}</span>`).join('')}</div><div class="lgd"><span><i style="background:var(--pri)"></i>Você serve</span><span><i style="background:var(--pri-m)"></i>Culto</span></div>`;
-  const extra = ADMIN ? [] : NAV_S.slice(TAB_S);
-  box.innerHTML = `<div class="home"><div>${capa}${lidera().length ? `<a class="card gerc" href="${URL_LIDER}"><i>${IC.lapis}</i><span><b>Gerenciar</b><small>${esc(nomesLidera())}</small></span><em>›</em></a>` : ''}${ADMIN ? '' : window.INSTALAR?.cartao() || ''}${extra.length ? `<nav class="atal" aria-label="Atalhos">${extra.map(([h, t, ic]) => `<a href="#${h}"><i>${ic}</i>${esc(t)}</a>`).join('')}</nav>` : ''}
+  const extra = ADMIN ? [] : menuServo().base.filter(n => !naBarra.includes(n[0]));
+  box.innerHTML = `<div class="home"><div>${capa}${ADMIN ? '' : menuServo().cuida.map(t => `<a class="card gerc" href="#${t[0]}"><i>${t[2]}</i><span><b>${esc(rotCuida(t))}</b><small>${rotCuida(t) === t[1] ? 'Ver as pessoas' : 'Editar o ministério que você cuida'}</small></span><em>›</em></a>`).join('')}${ADMIN ? '' : window.INSTALAR?.cartao() || ''}${extra.length ? `<nav class="atal" aria-label="Atalhos">${extra.map(([h, t, ic]) => `<a href="#${h}"><i>${ic}</i>${esc(t)}</a>`).join('')}</nav>` : ''}
     <section class="card mes"><header><h2>Minhas escalas<span class="so-pc"> em ${mes}</span></h2><div class="mnv so-cel"><button data-mes="-1" aria-label="Mês anterior"${state.m === 0 ? ' disabled' : ''}>‹</button><b>${MESES[state.m]}</b><button data-mes="1" aria-label="Próximo mês"${state.m === 11 ? ' disabled' : ''}>›</button></div></header>${meus.length ? `<ul class="me">${itens}</ul>` : `<p class="vazio">Você não está na escala de ${mes}.</p>`}</section>
     <p class="note so-cel dica">Se não puder servir em alguma data, avise a liderança o quanto antes.</p></div>
     <div class="so-pc"><section class="gcard"><h2>${MESES[state.m]}</h2>${cal}</section>
@@ -867,11 +885,11 @@ async function entraDireto(){
       if (!nome && a.opcoes.length > 6) return falha('Há várias pessoas com esse nome. Digite também o sobrenome.', 'lgNome');
       if (!nome){ op.innerHTML = `<b>${a.opcoes.length > 1 ? 'Qual destes é você?' : 'Este é você?'}</b>${a.opcoes.map(n => `<button type="button" class="btn" data-lgsou="${esc(n)}">${esc(semTit(n))}</button>`).join('')}<button type="button" class="lk" data-lgnao>${a.opcoes.length > 1 ? 'Nenhum destes' : 'Não sou eu'}</button>`; op.querySelector('button').focus(); return; }
     }
-    if (DEMO){ state.eu = nome; state.lidera = ['louvor', 'start_kids', 'midia']; savePrefs(); render(); return; }
+    if (DEMO){ state.eu = nome; state.lidera = ['louvor', 'start_kids', 'midia']; savePrefs(); if (!entrou()) render(); return; }
     let r = await pinApi({ acao: 'entrar', nome, pin });
     if (r.temPin === false){ pinVolta = location.hash.slice(1); pinPend = { nome, pin, etapa: 'criar' }; render(); return; }
     if (!r.ok) return falha(r.erro === 'PIN incorreto.' ? 'PIN incorreto. Se esqueceu, peça ajuda à liderança.' : r.erro || 'Não deu certo.', 'lgPin');
-    state.eu = r.nome || nome; state.chave = r.chave || ''; state.lidera = r.lidera || []; savePrefs(); if (vaiGerir()) return; lgSel = { t: '', nome: '' }; window.SERVO?.esqueceErros(); $('lgBody').innerHTML = ''; render();
+    state.eu = r.nome || nome; state.chave = r.chave || ''; state.lidera = r.lidera || []; savePrefs(); if (entrou()) return; lgSel = { t: '', nome: '' }; window.SERVO?.esqueceErros(); $('lgBody').innerHTML = ''; render();
   } catch { falha('Sem conexão agora. Tente de novo.'); }
   finally { bt.disabled = false; bt.textContent = 'Entrar'; }
 }
@@ -894,11 +912,13 @@ function render(){
   document.body.classList.toggle('servo', servo);
   document.body.classList.toggle('so-login', so);
   document.body.classList.toggle('publico', servo && !logado && state.v === 'programas');
-  if (servo){ for (const a of document.querySelectorAll('#sNav a,#sTabs a')) a.dataset.sv === state.v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-    const mais = document.querySelector('[data-sv-mais]'); if (mais) NAV_S.findIndex(n => n[0] === state.v) >= TAB_S ? mais.setAttribute('aria-current', 'page') : mais.removeAttribute('aria-current');
-    $('sAv').textContent = $('sEuB').textContent = logado ? iniciais(state.eu) : '?'; $('sNome').textContent = logado ? semTit(state.eu) : '';
-    const n = lidera().length; $('sGer').hidden = !n; $('sGer').innerHTML = n ? `${IC.lapis}Gerenciar` : ''; }
+  const ges = servo && logado && location.hash.startsWith('#g-') && lidera().length > 0, at = ges ? location.hash.slice(1) : state.v;
+  if (servo){ montaMenu(); document.body.classList.toggle('elider', lidera().length > 0); for (const a of document.querySelectorAll('#sNav a,#sTabs a')) a.dataset.sv === at ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    const mais = document.querySelector('[data-sv-mais]'); if (mais) !naBarra.includes(at) ? mais.setAttribute('aria-current', 'page') : mais.removeAttribute('aria-current');
+    $('sAv').textContent = $('sEuB').textContent = logado ? iniciais(state.eu) : '?'; $('sNome').textContent = logado ? semTit(state.eu) : ''; }
+  if (servo && !ges){ document.body.classList.remove('gv'); $('lidA')?.remove(); }
   if (so){ renderLogin(); return; }
+  if (ges){ if (!APP.LIDER) esperaLider(); return; } /* a tela é desenhada pelo gestao.js */
   renderTopo();
   if (state.v === 'inicio') renderInicio();
   if (state.v === 'mes') renderMes();
@@ -907,13 +927,13 @@ function render(){
   if (VS[state.v]) window.SERVO ? SERVO.tela(state.v, $('v-servo')) : $('v-servo').innerHTML = '<div class="card empty">Falta enviar o arquivo servo.js para o GitHub.</div>';
 }
 async function irMes(m, force){ state.m = m; render(); await carregaMes(m, force); if (state.m === m) render(); }
-function rota(){ if (!ADMIN && location.hash.startsWith('#g-')) history.replaceState(null, '', '#inicio'); const v = location.hash.slice(1), antes = state.v; if (v.startsWith('g-')) return; if (LIDER) return; state.v = podeServo(v) ? v : ['inicio','mes','enviar','programas'].includes(v) && (v !== 'programas' || ligado(v)) ? v : ADMIN && !v ? 'mes' : 'inicio'; if (antes !== state.v) scrollTo(0, 0); render(); }
+function rota(){ if (!ADMIN && location.hash.startsWith('#g-') && !(state.eu && telasMin().some(t => '#' + t[0] === location.hash))) history.replaceState(null, '', '#inicio'); const v = location.hash.slice(1), antes = state.v; if (v.startsWith('g-')){ if (!ADMIN) render(); return; } state.v = podeServo(v) ? v : ['inicio','mes','enviar','programas'].includes(v) && (v !== 'programas' || ligado(v)) ? v : ADMIN && !v ? 'mes' : 'inicio'; if (antes !== state.v) scrollTo(0, 0); render(); }
 
 /* ---------- eventos ---------- */
 addEventListener('hashchange', rota);
 document.addEventListener('click', e => {
   if (e.target.closest('[data-sv-mais],#sEuB')) maisServo();
-  if (e.target.closest('[data-sair-servo]')){ $('folha').close(); state.eu = ''; state.chave = ''; state.lidera = []; window.SERVO?.limpa(); savePrefs(); pinPend = null; location.hash = 'inicio'; render(); }
+  if (e.target.closest('[data-sair-servo]')){ $('folha').close(); state.eu = ''; state.chave = ''; state.lidera = []; window.SERVO?.limpa(); savePrefs(); pinPend = null; if (APP.LIDER || liderP){ location.replace('/' + (DEMO ? '?demo' : '')); return; } location.hash = 'inicio'; render(); }
 });
 $('login').addEventListener('input', e => { if (e.target.id === 'lgFind') renderLogin(); if (e.target.id === 'lgNome') $('lgOp').innerHTML = ''; });
 $('login').addEventListener('submit', e => { if (e.target.id === 'lgF'){ e.preventDefault(); entraDireto(); } });
@@ -958,31 +978,43 @@ window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NO
   mes: async m => montaMes(await lerAba(MESES[m])),
   mesAtual: () => state.m,
   poeMes: (m, rows) => { const md = montaMes(rows); dados.set(m, md); erro = ''; try { localStorage.setItem(`${LS}-m${m}`, JSON.stringify(md)); } catch {} if (state.m === m && !location.hash.startsWith('#g-')) render(); },
-  poePessoas: l => { pessoas = l; }, esqueceProgramas: () => { programas = null; },
+  releMes: m => carregaMes(m, true), poePessoas: l => { pessoas = l; }, esqueceProgramas: () => { programas = null; },
   pessoas: async () => { if (!pessoas.length) await carregaPessoas(); return pessoas; } };
 /* os módulos ligados entram antes do gestao.js, na ordem desta lista */
 const VS_MOD = ['start_kids', 'midia']; /* os que também têm tela para os servos */
 const MODULOS = [['eventos', '/eventos.js'], ['start_kids', '/kids.js'], ['midia', '/midia.js']];
 if (!ADMIN) for (const [id, src] of MODULOS) if (VS_MOD.includes(id) && ligado(id)){ const k = document.createElement('script'); k.src = src; document.body.appendChild(k); }
-const abreGestao = () => { for (const src of [...MODULOS.filter(m => ligado(m[0])).map(m => m[1]), '/gestao.js']){ const g = document.createElement('script'); g.async = false; g.src = src; document.body.appendChild(g); } };
-if (ADMIN && !LIDER) abreGestao();
+const abreGestao = () => { for (const src of [...MODULOS.filter(m => ligado(m[0])).map(m => m[1]), '/gestao.js']){ if (document.querySelector(`script[src="${src}"]`)) continue; const g = document.createElement('script'); g.async = false; g.src = src; document.body.appendChild(g); } };
+if (ADMIN) abreGestao();
 /* sem PIN neste aparelho, PIN trocado ou acesso retirado: volta para a tela dos servos */
 window.APP.sairLider = r => { state.lidera = []; if (!r || r.sessao === false){ state.eu = ''; state.chave = ''; try { sessionStorage.setItem('ir-lider', '1'); } catch {} } savePrefs(); location.replace('/' + (DEMO ? '?demo' : '')); };
-async function abreLider(){
-  document.body.classList.add('gv'); $('lidA')?.remove();
-  document.body.insertAdjacentHTML('beforeend', '<div class="carreg" id="lidA">Abrindo seu ministério…</div>');
-  if (DEMO){ const ms = ['louvor', 'start_kids', 'midia', 'eventos', 'secretaria'].filter(minOk); APP.LIDER = { nome: state.eu || 'Ana Paula', mins: ms, edita: ['Louvor - Escalas', 'Louvor - Músicas', 'Louvor - Equipe', 'Louvor - Indisponibilidade', 'Louvor - Avisos', 'Kids - Escalas', 'Kids - Lições', 'Kids - Crianças', 'Kids - Turmas', 'Kids - Presenças', 'Kids - Equipe', 'Kids - Ocorrências', 'Mídia - Escalas', 'Mídia - Equipe', 'Mídia - Checklists', 'Mídia - Pedidos', 'Mídia - Equipamentos', 'Eventos', 'Eventos - Tarefas', 'Eventos - Equipe', 'Eventos - Custos', 'Eventos - Parceiros', 'Eventos - Ideias'], le: ['Louvor - Respostas', 'Kids - Respostas', 'Mídia - Respostas', 'Mídia - Conferências', 'Membros', 'Amigos do coração', C.TRILHA_NOME || 'Trilha de discipulado'] }; $('lidA').remove(); return abreGestao(); }
-  if (!PIN_URL || !state.eu || !state.chave) return APP.sairLider();
-  try {
-    const r = await pinApi({ acao: 'gestao', op: 'abrir', nome: state.eu, chave: state.chave });
-    if (r.sessao === false || r.lider === false) return APP.sairLider(r);
-    if (!r.ok) throw new Error(r.erro);
-    const mins = r.mins.filter(minOk); if (!mins.length) return APP.sairLider({});
-    state.lidera = r.mins; savePrefs();
-    APP.LIDER = { nome: state.eu, chave: state.chave, mins, edita: r.edita, le: r.le, dados: r.dados }; $('lidA').remove(); abreGestao();
-  } catch { $('lidA').innerHTML = '<p>Não consegui abrir agora. Confira a internet.</p><button class="btn pri" id="lidR">Tentar de novo</button>'; $('lidR').onclick = abreLider; }
+/* os dados do ministério são buscados assim que o app abre, enquanto a pessoa ainda está na tela inicial */
+let liderP = null, liderErro = false;
+function preparaLider(){
+  if (liderP || ADMIN || !lidera().length) return liderP;
+  liderErro = false;
+  for (const src of ['/gestao.js', ...MODULOS.filter(m => ligado(m[0])).map(m => m[1])]) if (!document.querySelector(`script[src="${src}"]`)) document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'script', href: src }));
+  return liderP = (async () => {
+    const naGestao = () => location.hash.startsWith('#g-');
+    try {
+      if (DEMO){ APP.LIDER = { nome: state.eu, mins: lidera(), edita: ['Louvor - Escalas', 'Louvor - Músicas', 'Louvor - Equipe', 'Louvor - Indisponibilidade', 'Louvor - Avisos', 'Kids - Escalas', 'Kids - Lições', 'Kids - Crianças', 'Kids - Turmas', 'Kids - Presenças', 'Kids - Equipe', 'Kids - Ocorrências', 'Mídia - Escalas', 'Mídia - Equipe', 'Mídia - Checklists', 'Mídia - Pedidos', 'Mídia - Equipamentos', 'Eventos', 'Eventos - Tarefas', 'Eventos - Equipe', 'Eventos - Custos', 'Eventos - Parceiros', 'Eventos - Ideias'], le: ['Louvor - Respostas', 'Kids - Respostas', 'Mídia - Respostas', 'Mídia - Conferências', 'Membros', 'Amigos do coração', C.TRILHA_NOME || 'Trilha de discipulado'] }; return abreGestao(); }
+      const eu = state.eu, r = await pinApi({ acao: 'gestao', op: 'abrir', nome: eu, chave: state.chave });
+      if (state.eu !== eu) { liderP = null; return; }
+      if (r.sessao === false || r.lider === false || r.ok && !r.mins.some(minOk)){ if (naGestao()) return APP.sairLider(r); liderP = null; if (r.sessao !== false){ state.lidera = []; savePrefs(); render(); } return; }
+      if (!r.ok) throw new Error(r.erro);
+      state.lidera = r.mins; savePrefs(); APP.LIDER = { nome: eu, mins: r.mins.filter(minOk), todos: r.mins.join(), edita: r.edita, le: r.le, dados: r.dados, em: Date.now() }; abreGestao(); render();
+    } catch { liderP = null; liderErro = true; if (naGestao()) render(); }
+  })();
 }
-if (LIDER) abreLider();
+function esperaLider(){
+  document.body.classList.add('gv'); if (!$('lidA')) document.body.insertAdjacentHTML('beforeend', '<div class="carreg" id="lidA"></div>');
+  if (liderErro){ $('lidA').innerHTML = '<p>Não consegui abrir agora. Confira a internet.</p><button class="btn pri" id="lidR">Tentar de novo</button>'; $('lidR').onclick = () => { liderErro = false; render(); }; return; }
+  $('lidA').textContent = 'Abrindo seu ministério…'; preparaLider();
+}
+if (!ADMIN && DEMO && irLider){ state.eu = state.eu || 'Ana Paula'; state.lidera = ['louvor', 'start_kids', 'midia', 'eventos', 'secretaria']; }
+/* quem já estava com o PIN salvo e acabou de virar líder: o link /lider confere de novo */
+if (!ADMIN && irLider && state.eu && !lidera().length && state.chave) pinApi({ acao: 'gestao', op: 'abrir', nome: state.eu, chave: state.chave }).then(r => { if (r.ok){ state.lidera = r.mins; savePrefs(); if (!entrou()) render(); } else if (r.sessao === false) APP.sairLider(r); }).catch(() => {});
+else if (!ADMIN && state.eu) entrou();
 
 /* ---------- início ---------- */
 rota();

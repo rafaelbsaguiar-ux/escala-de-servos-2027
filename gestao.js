@@ -13,7 +13,7 @@ try { localStorage.removeItem('gestao-cfg'); } catch {}
 const SCOPES = 'openid email https://www.googleapis.com/auth/spreadsheets' + (ligado('agenda') ? ' https://www.googleapis.com/auth/calendar.readonly' : '');
 const TRILHA = C.TRILHA_NOME || 'Trilha de discipulado';
 const DIA_MEIO = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][MEIO];
-/* LIDER: quem abriu foi um líder de ministério, com nome e PIN (endereço /lider). Só existem para ele as telas e abas dos ministérios dele.
+/* LIDER: quem abriu foi um líder de ministério, com nome e PIN. O menu é o dos servos, no index.html; daqui saem só as telas dele. Só existem para ele as telas e abas dos ministérios dele.
    Isto só arruma a tela: quem confere a permissão, em cada leitura e gravação, é o Apps Script da igreja. */
 const LIDER = APP.LIDER || null;
 const MINS = { louvor: ['Louvor', 'Louvor', 'g-louvor'], start_kids: ['Ministério infantil', C.KIDS_NOME || 'Ministério infantil', 'g-kids'], eventos: ['Eventos', 'Eventos', 'g-eventos'], midia: ['Mídia', C.MIDIA_NOME || 'Mídia', 'g-midia'], secretaria: ['Secretaria', 'Secretaria', 'g-agenda', 'g-aniver', 'g-amigos', 'g-trilha'] }; /* [nome na planilha, nome na tela, telas] */
@@ -278,12 +278,19 @@ const demo = {
 const lider = {
   snap: {},
   async pede(q){
-    const r = await APP.pinApi({ acao: 'gestao', nome: LIDER.nome, chave: LIDER.chave, ...q });
+    const r = await APP.pinApi({ acao: 'gestao', nome: LIDER.nome, chave: APP.chave(), ...q });
     if (r.sessao === false || r.lider === false){ APP.sairLider(r); throw new Error('seu acesso mudou.'); }
-    if (r.mudou) carregar(true);
+    if (r.mudou){ this.em = 0; carregar(true); }
+    if (q.aba) this.sujas.add(q.aba);
     if (r.erro) throw new Error(r.erro); return r;
   },
-  async meta(){ let d = LIDER.dados; LIDER.dados = null; if (!d) d = (await this.pede({ op: 'abrir' })).dados; this.snap = d; return { titulo: '', abas: Object.keys(d).map(t => ({ title: t, sheetId: t })) }; },
+  /* depois de gravar, relê só a aba que mudou; de tempos em tempos, tudo */
+  sujas: new Set(), em: LIDER?.em || 0,
+  async meta(){ let d = LIDER.dados; LIDER.dados = null;
+    if (!d){ const so = Date.now() - this.em < 18e4 ? [...this.sujas] : [], r = await this.pede({ op: 'abrir', ...(so.length ? { abas: so } : {}) }); so.forEach(t => this.sujas.delete(t));
+      if (r.mins.join() !== LIDER.todos){ location.reload(); return new Promise(() => {}); }
+      d = so.length ? { ...this.snap, ...r.dados } : r.dados; if (!so.length){ this.em = Date.now(); this.sujas.clear(); } }
+    this.snap = d; return { titulo: '', abas: Object.keys(d).map(t => ({ title: t, sheetId: t })) }; },
   async ler(ts){ return Object.fromEntries(ts.map(t => [t, this.snap[t] || []])); },
   async gravar(t, linha, valores, antes){ await this.pede({ op: 'gravar', aba: t, linha, valores, antes: antes || (this.snap[t] || [])[linha - 1] || [] }); if (linha === 1) (this.snap[t] ||= [])[0] = valores; },
   async incluirVarias(t, rows){ for (let i = 0; i < rows.length; i += 200) await this.pede({ op: 'incluir', aba: t, cab: (this.snap[t] || [])[0] || [], linhas: rows.slice(i, i + 200) }); },
@@ -394,33 +401,33 @@ const NAV = [
   ['g-fin', 'Financeiro', IC.fin, 'Administração'], ['g-acesso', 'PINs da escala', IC.chave, 'Administração'], ['g-lideres', 'Líderes', IC.membros, 'Administração'], ['g-dados', 'Todos os dados', IC.planilha, 'Administração'], ['g-config', 'Configurar', IC.config, 'Administração']
 ].filter(n => telaLigada(n[0]));
 /* líder: o ministério dele vem antes das telas que ele só consulta */
-const PESO = h => ['g-agenda', 'g-amigos', 'g-trilha', 'g-aniver'].indexOf(h), CURTO = { 'g-aniver': 'Aniversários', 'g-amigos': 'Amigos', 'g-trilha': 'Trilha' };
+const PESO = h => ['g-agenda', 'g-amigos', 'g-trilha', 'g-aniver'].indexOf(h);
 const ABAS_CEL = LIDER ? NAV.map(n => n[0]).sort((a, b) => PESO(a) - PESO(b)).slice(0, 3) : ['g-painel', 'mes', ligado('louvor') ? 'g-louvor' : 'g-membros'];
 const INI = LIDER ? ABAS_CEL[0] : NAV[0][0]; /* a primeira tela de quem entrou */
 
 /* ---------- casca: menu lateral ---------- */
-document.body.classList.add('adm');
+if (!LIDER) document.body.classList.add('adm');
 const PONTOS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const linkNav = ([h, t, ic]) => `<a href="#${h}" data-h="${h}">${ic}${esc(t)}</a>`, IGR = cfg('IGREJA') || 'Minha igreja';
-const abaCel = h => { const n = NAV.find(x => x[0] === h); return n ? linkNav([h, CURTO[h] || n[1], n[2]]) : ''; };
-document.body.insertAdjacentHTML('afterbegin', `
-<aside class="side" id="gSide" aria-label="Menu ${LIDER ? 'da liderança' : 'do administrador'}">
+const abaCel = h => { const n = NAV.find(x => x[0] === h); return n ? linkNav(n) : ''; };
+document.body.insertAdjacentHTML('afterbegin', `${LIDER ? '' : `
+<aside class="side" id="gSide" aria-label="Menu do administrador">
   <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}</small></span></div>
   <nav>${['', 'Cultos', 'Pessoas', 'Ministérios', 'Administração'].filter(gr => NAV.some(n => n[3] === gr)).map(gr => (gr ? `<h6>${gr}</h6>` : '') + NAV.filter(n => n[3] === gr).map(linkNav).join('')).join('')}</nav>
-  <div class="foot">${LIDER ? '' : window.INSTALAR?.linha() || ''}<div class="eu">${C.LOGO ? `<img src="${esc(C.LOGO)}" alt="">` : `<i class="av2">${esc(iniciais(IGR))}</i>`}<span>${LIDER ? esc(LIDER.nome) : 'Administrador'}<small class="gConta"></small></span></div>
+  <div class="foot">${window.INSTALAR?.linha() || ''}<div class="eu">${C.LOGO ? `<img src="${esc(C.LOGO)}" alt="">` : `<i class="av2">${esc(iniciais(IGR))}</i>`}<span>Administrador<small class="gConta"></small></span></div>
     <button data-sair class="gSairT" aria-label="Sair" title="Sair">${IC.sair}</button></div>
-</aside>
+</aside>`}
 <div class="topo noprint" id="gTop"><span class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}${DEMO ? ' · demonstração' : ''}</small></span></span>
   <button class="busca" data-busca aria-label="Buscar">${IC.busca}<span>Buscar pessoa, música ou tela</span><kbd>Ctrl K</kbd></button>
   <button class="busca opc" data-opcoes aria-label="Mais opções desta tela" hidden>${PONTOS}</button>
   <button class="btn novo" data-mais-novo>${IC.mais}Novo registro</button></div>
-<nav class="tabs" id="gTabs" aria-label="Menu principal">${abaCel(ABAS_CEL[0])}${LIDER ? '' : abaCel(ABAS_CEL[1])}<button class="fab" data-mais-novo aria-label="Novo registro">${IC.mais}</button>${LIDER && ABAS_CEL[1] ? abaCel(ABAS_CEL[1]) : ''}${abaCel(ABAS_CEL[2])}<button data-g-mais>${IC.grade}Mais</button></nav>`);
+${LIDER ? '' : `<nav class="tabs" id="gTabs" aria-label="Menu principal">${abaCel(ABAS_CEL[0])}${abaCel(ABAS_CEL[1])}<button class="fab" data-mais-novo aria-label="Novo registro">${IC.mais}</button>${abaCel(ABAS_CEL[2])}<button data-g-mais>${IC.grade}Mais</button></nav>`}`);
 document.querySelector('.app').insertAdjacentHTML('afterend', `<main id="gApp" aria-live="polite"></main>
 <dialog id="gDlg" aria-labelledby="gDlgT"><form class="frm" id="gFrm" method="dialog"></form></dialog>`);
 const urlGestao = () => cfg('GESTAO_ID') && !DEMO ? `https://docs.google.com/spreadsheets/d/${cfg('GESTAO_ID')}/edit` : '';
-const conta = () => LIDER ? 'Liderança' : DEMO ? 'Modo demonstração' : quem || 'Sem conta Google', rotSair = () => LIDER ? 'Voltar para minha escala' : tok ? 'Sair da conta Google' : 'Sair do modo admin';
-const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() && !EDITA ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}${LIDER ? '' : window.INSTALAR?.linha() || ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
-function sairAdmin(){ $('folha').close(); if (LIDER) location.href = '/' + (DEMO ? '?demo' : ''); else if (tok) sair(); else { location.href = location.pathname.replace(/\/admin\/?$/i, '/'); } }
+const conta = () => DEMO ? 'Modo demonstração' : quem || 'Sem conta Google', rotSair = () => tok ? 'Sair da conta Google' : 'Sair do modo admin';
+const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() && !EDITA ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}${window.INSTALAR?.linha() || ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
+function sairAdmin(){ $('folha').close(); if (tok) sair(); else { location.href = location.pathname.replace(/\/admin\/?$/i, '/'); } }
 
 /* novo registro: o mesmo menu no botão do computador e no + do celular */
 const NOVOS = [['membro', 'Membro', IC.membros], ['amigo', 'Visitante', IC.coracao, 'amigos'], ['freq', 'Frequência', IC.freq, 'frequencia'], ['lesc', 'Escala de louvor', IC.louvor, 'louvor'], ['oracao', 'Pedido de oração', IC.oracao, 'oracao'], ['visita', 'Visita', IC.cuidado, 'cuidado'], ['entrada', 'Entrada', IC.fin, 'financeiro'], ['saida', 'Saída', IC.fin, 'financeiro']];
@@ -1372,7 +1379,7 @@ const novoId = () => 'L' + Date.now().toString(36) + 'x' + Math.random().toStrin
 /* leva os nomes para as linhas de Louvor da planilha da escala, para o Meu painel, a Escala do mês e o Quadro mostrarem o mesmo */
 async function levarParaEscala(data, equipe, daArea = a => fold(a).includes('louvor')){
   const d = toDate(data); if (DEMO || !APP.PLANILHA_ID || !d || d.getFullYear() !== ANO) return [];
-  if (LIDER){ const r = await lider.pede({ op: 'escala', min: daArea('louvor') ? 'louvor' : daArea('midia') ? 'midia' : 'start_kids', data: fmtD(d), equipe }); mesesPub.clear(); return r.falta; }
+  if (LIDER){ const r = await lider.pede({ op: 'escala', min: daArea('louvor') ? 'louvor' : daArea('midia') ? 'midia' : 'start_kids', data: fmtD(d), equipe }); mesesPub.clear(); APP.releMes(d.getMonth()); return r.falta; }
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${APP.PLANILHA_ID}`, aba = MESES[d.getMonth()];
   const v = (await gf(`${base}/values/${rng(aba, 'A1:AZ300')}?valueRenderOption=FORMATTED_VALUE`)).values || [];
   const ld = v.slice(0, 6).findIndex(r => r.some(c => /^\d{1,2}\/\d{1,2}(\/\d{4})?$/.test(String(c).trim())));
@@ -1891,12 +1898,16 @@ if (EDITA){
 async function render(){
   const h = location.hash.slice(1);
   const g = h.startsWith('g-');
-  if (LIDER && !g){ location.replace('#' + INI); return; }
+  if (LIDER && !g) return; /* tela dos servos: quem desenha é o index.html */
+  if (LIDER) $('lidA')?.remove();
+  if (LIDER && !telaLigada(h)){ location.replace('#' + INI); return; }
   document.body.classList.toggle('gv', g);
+  if (!LIDER){
   const at = g ? (NAV.some(n => n[0] === h) ? h : INI) : 'mes';
   for (const a of document.querySelectorAll('#gSide a[data-h],#gTabs a')) a.dataset.h === at ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   const mais = document.querySelector('[data-g-mais]'); ABAS_CEL.includes(at) ? mais.removeAttribute('aria-current') : mais.setAttribute('aria-current', 'page');
   document.querySelector('.gConta').textContent = conta(); document.querySelector('.gSairT').title = rotSair(); document.querySelector('.gSairT').setAttribute('aria-label', rotSair());
+  }
   document.body.classList.add('interna'); document.querySelector('[data-opcoes]').hidden = !opcTela().length;
   if (!g) return;
   st.v = TELAS[h] && telaLigada(h) ? h : INI;
@@ -1906,8 +1917,11 @@ async function render(){
   if (!db.carregado){
     app().innerHTML = `<div class="carreg">Abrindo os dados da gestão…</div>`;
     await carregar();
+    if (LIDER && location.hash.slice(1) !== h) return; /* já foi para outra tela */
     if (!db.carregado) return telaErro();
   }
+  /* dados com mais de 2 minutos: mostra o que tem e atualiza por trás */
+  if (LIDER && !DEMO && Date.now() - lider.em > 12e4 && !$('gDlg').open){ lider.em = Date.now(); lider.sujas.clear(); carregar(true).then(() => { if (location.hash.slice(1) === h && !$('gDlg').open && !$('folha').open && !app().contains(document.activeElement?.closest('input,textarea,select'))) render(); }); }
   if (st.v === 'g-fin' && !finLiberado()) return telaPin();
   const mudou = render.v !== st.v; render.v = st.v;
   await TELAS[st.v]();
@@ -1983,7 +1997,7 @@ UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};
 
 new MutationObserver(enxuga).observe(app(), { childList: true, subtree: true });
 addEventListener('hashchange', render);
-if (!location.hash || location.hash === '#') history.replaceState(null, '', '#' + INI);
+if (!LIDER && (!location.hash || location.hash === '#')) history.replaceState(null, '', '#' + INI);
 render();
 /* carrega o login antes do toque: o iPhone bloqueia a janela do Google se ela demora a abrir */
 if (!DEMO && !LIDER && !tok && cfg('CLIENT_ID')) gis().catch(() => {});

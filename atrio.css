@@ -512,7 +512,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;font-weight:700
   .cols{height:180px;gap:9px}.cols>div:nth-last-child(even) small{visibility:hidden}
 
   /* servo */
-  .home,.home>div{gap:28px}.atal{gap:12px}.atal a{background:none;padding:0 2px;gap:10px;font-size:14px;box-shadow:none}.atal i{width:60px;height:60px;border-radius:20px;background:var(--card)}.atal i svg{width:25px;height:25px}
+  .home,.home>div{gap:28px}.atal{gap:12px}.atal a{background:none;padding:0 2px;gap:10px;font-size:14px;box-shadow:none}.atal i{width:60px;height:60px;border-radius:20px;background:var(--card)}.atal i svg{width:25px;height:25px}.atal:has(>:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 10px}
   .mes header{flex-wrap:wrap;gap:14px}.mes h2{flex:1 1 100%}.mes .mnv{flex:1;background:var(--soft);border:0}
   .me li{gap:16px;padding:18px 0}.me li:last-child{padding-bottom:0}.me h3{font-size:16.5px}.me p{font-size:14.5px}
   .dica{padding:0 4px;margin-top:-10px;text-align:center;display:block!important}
@@ -621,7 +621,9 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;font-weight:700
 #gDlg:has(#klP){width:min(760px,96vw)}
 /* líderes de ministério */
 .gerc{display:flex;align-items:center;gap:14px;padding:16px 18px;text-decoration:none;color:inherit}.gerc i{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--pri);flex:none}.gerc span{flex:1}.gerc b,.gerc small{display:block}.gerc small{color:var(--mute);font-size:14px;margin-top:2px}.gerc em{font-style:normal;color:var(--mute);font-size:22px}
-#sGer[hidden]{display:none}#lidA{gap:16px;min-height:70vh;align-content:center;text-align:center}
+body.elider:not(.gv) #gTop,body.elider.gv #sTop{display:none!important}.cuida{font-size:15px;margin:6px 0 -6px}
+@media(max-width:900px){body.elider #gApp .gh .btn.pri{display:inline-flex;flex:1 1 100%;justify-content:center;min-height:50px}body.elider #gTop .novo,body.elider #gTop .busca:not(.opc){display:none}}
+#lidA{gap:16px;min-height:70vh;align-content:center;text-align:center}
 
 /* ---------- mídia ---------- */
 .md-n{display:flex;align-items:center;gap:18px;justify-content:space-between}.md-n>div{flex:1}.md-n .note{margin:4px 0 0}.md-n .btn{flex:none}
