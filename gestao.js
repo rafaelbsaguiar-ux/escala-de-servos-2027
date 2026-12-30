@@ -282,6 +282,7 @@ const lider = {
     if (r.sessao === false || r.lider === false){ APP.sairLider(r); throw new Error('seu acesso mudou.'); }
     if (r.mudou){ this.em = 0; carregar(true); }
     if (q.aba) this.sujas.add(q.aba);
+    if (r.agenda) this.agenda = r.agenda;
     if (r.erro) throw new Error(r.erro); return r;
   },
   /* depois de gravar, relê só a aba que mudou; de tempos em tempos, tudo */
@@ -298,7 +299,7 @@ const lider = {
   async apagarVarias(t, ls){ await this.pede({ op: 'apagar', aba: t, quais: ls.map(l => ({ linha: l, antes: (this.snap[t] || [])[l - 1] || [] })) }); },
   async apagar(t, linha, antes){ await this.pede({ op: 'apagar', aba: t, quais: [{ linha, antes: antes || (this.snap[t] || [])[linha - 1] || [] }] }); },
   async criarAbas(l){ for (const t of l) await this.pede({ op: 'criar', aba: t.titulo, cab: t.cols.map(c => c[1]) }); },
-  async eventos(ini, fim){ return (await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '' }; }).filter(e => e.ini >= ini && e.ini < fim); }
+  async eventos(ini, fim){ return (await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: e.id || '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '' }; }).filter(e => e.ini >= ini && e.ini < fim); }
 };
 const api = DEMO ? demo : LIDER ? lider : real;
 

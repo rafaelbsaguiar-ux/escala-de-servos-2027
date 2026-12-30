@@ -9,7 +9,7 @@ const SITS = ['Planejando', 'Confirmado', 'Realizado', 'Cancelado'];
 const TIPOS_P = ['Fornecedor', 'Patrocinador', 'Preletor', 'Música', 'Local', 'Igreja parceira', 'Apoio voluntário', 'Outro'];
 const SIT_I = ['Nova', 'Em análise', 'Aprovada', 'Virou evento', 'Guardada'];
 const EPOCAS = ['Qualquer época', 'Verão', 'Páscoa', 'Dia das Mães', 'Festa junina', 'Férias de julho', 'Dia dos Pais', 'Dia das Crianças', 'Aniversário da igreja', 'Natal', 'Ano-novo'];
-const NA_AGENDA = ['Não', 'Sim, os servos também veem', 'Sim, só para a liderança'];
+const NA_AGENDA = ['Sim, os servos também veem', 'Sim, só para a liderança', 'Não']; /* vazio vale como o primeiro */
 /* tarefas prontas: [tarefa, dias antes do evento (negativo = depois), só para estes tipos] */
 const VIAGEM = ['Retiro'], CONVIDADO = ['Conferência', 'Culto especial', 'Curso ou palestra', 'Casais', 'Mulheres', 'Homens', 'Jovens'], RUA = ['Evangelismo', 'Ação social'];
 const MODELO = [
@@ -73,81 +73,48 @@ const MODELO = [
     const site = s => { s = String(s || '').trim(); if (!s) return ''; if (/^https?:\/\//i.test(s)) return s; if (/^@[\w.]+$/.test(s)) return 'https://www.instagram.com/' + s.slice(1); return /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s) ? 'https://' + s : ''; };
 
     /* ---------- Google Agenda ----------
-       A permissão de escrever só é pedida quando alguém escolhe pôr um evento na agenda. */
-    const ESCOPO = 'https://www.googleapis.com/auth/calendar.events', podeAgenda = !DEMO && !G.LIDER && ligado('agenda');
-    if (podeAgenda) G.gis().catch(() => {}); /* deixa o login pronto: a janela do Google só abre logo depois do toque */
-    let tk = null; try { tk = JSON.parse(sessionStorage.getItem('gestao-ag')); } catch {}
-    async function permissao(){
-      if (!sessionStorage.getItem('gestao-ag')) tk = null; /* saiu da conta */
-      if (tk && tk.exp > Date.now()) return tk.t;
-      await G.gis();
-      return new Promise((ok, no) => {
-        google.accounts.oauth2.initTokenClient({ client_id: cfg('CLIENT_ID'), scope: ESCOPO, login_hint: G.quem() || undefined,
-          callback: r => { if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, ESCOPO)) return no(new Error('o Google não liberou a escrita na agenda. Tente de novo e marque a permissão, ou escolha "Não" em Google Agenda.'));
-            tk = { t: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000 }; sessionStorage.setItem('gestao-ag', JSON.stringify(tk)); ok(tk.t); },
-          error_callback: () => no(new Error('a janela do Google foi fechada ou bloqueada. Tente de novo.')) }).requestAccessToken({ prompt: '' }); });
-    }
-    async function agenda(metodo, id, corpo){
-      const t = await permissao(), r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cfg('AGENDA_ID') || 'primary')}/events${id ? '/' + encodeURIComponent(id) : ''}`, { method: metodo, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
-      if (metodo === 'DELETE' && [404, 410].includes(r.status)) return {};
-      if (r.status === 401){ tk = null; sessionStorage.removeItem('gestao-ag'); }
-      if (!r.ok){ const e = new Error(r.status === 403 ? 'sua conta não pode escrever na agenda da igreja. Peça para a conta da igreja compartilhar a agenda com permissão de fazer alterações.' : 'o Google Agenda respondeu com erro ' + r.status + '.'); e.status = r.status; throw e; }
-      G.limpaAgenda(); return r.status === 204 ? {} : r.json();
-    }
-    const quer = v => /^sim/i.test(String(v || ''));
-    function corpoAgenda(o){
-      const d = toDate(o.data), f = toDate(o.fim) || d, iso = G.isoD, fuso = Intl.DateTimeFormat().resolvedOptions().timeZone, hm = /^(\d{1,2}):(\d{2})/, h = String(o.hora || '').match(hm);
-      const c = { summary: o.nome, location: o.local || '', description: o.desc || '', visibility: /lideran/i.test(o.ag) ? 'private' : 'default', status: 'confirmed' };
-      if (!h) return { ...c, start: { date: iso(d), dateTime: null }, end: { date: iso(soma(f, 1)), dateTime: null } };
-      const a = new Date(d.getFullYear(), d.getMonth(), d.getDate(), +h[1], +h[2]), h2 = String(o.hfim || '').match(hm);
-      let b = h2 ? new Date(f.getFullYear(), f.getMonth(), f.getDate(), +h2[1], +h2[2]) : new Date(+a + 2 * 36e5);
-      if (b <= a) b = new Date(+a + 2 * 36e5);
-      return { ...c, start: { dateTime: a.toISOString(), timeZone: fuso, date: null }, end: { dateTime: b.toISOString(), timeZone: fuso, date: null } };
-    }
-    /* deixa a agenda igual ao evento e devolve o ID que fica na planilha */
-    async function sincroniza(r, o){
-      const id = r?.agid || '', por = quer(o.ag) && o.sit !== 'Cancelado' && o.data;
-      if (!podeAgenda) return id;
-      if (!por){ if (id) await agenda('DELETE', id); return ''; }
-      const c = corpoAgenda(o);
-      if (id && JSON.stringify(c) === JSON.stringify(corpoAgenda({ ...r, desc: String(r.desc ?? '') }))) return id; /* nada mudou para a agenda */
-      if (id) try { return (await agenda('PATCH', id, c)).id; } catch (e) { if (![404, 410].includes(e.status)) throw e; }
-      return (await agenda('POST', '', c)).id;
+       Quem escreve na agenda é o Apps Script da igreja, a partir da aba "Eventos": vale igual para o administrador e para o líder.
+       Para o líder, o script já faz isso ao gravar. O administrador grava direto na planilha e pede para alinhar em seguida. */
+    const podeAgenda = ligado('agenda') && (DEMO || !!G.APP.PIN_URL);
+    const semDominio = id => String(id || '').replace(/@google\.com$/, '');
+    async function alinha(){
+      if (DEMO || !podeAgenda) return '';
+      let r; try { r = G.LIDER ? api.agenda : (await G.APP.pinApi({ acao: 'alinhar_agenda' })).agenda; } catch {}
+      G.limpaAgenda();
+      return r?.ok ? '' : ' Mas o Google Agenda não foi atualizado: ' + (r?.erro || 'não consegui falar com ele. Abra o evento e salve de novo.');
     }
 
     /* ---------- formulários ---------- */
     const tarefasDe = (id, tipo, data, resp) => MODELO.filter(m => !m[2] || m[2].includes(tipo)).map(([tarefa, n]) => { const p = data && soma(data, -n); return { ev: id, tarefa, resp: n >= 50 ? resp || '' : '', prazo: p ? fmtD(p < hoje && n > 0 ? hoje : p) : '', sit: 'A fazer' }; });
     function formEvento(r, pre = {}){
-      const parc = T('epar').map(p => String(p.nome)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt')), v = r || { sit: 'Planejando', ag: 'Não', tar: 'Sim', ...pre };
-      formulario({ titulo: r ? 'Editar evento' : 'Novo evento', nota: G.LIDER && r?.agid ? 'Este evento também está no Google Agenda. Se mudar a data ou apagar, avise o administrador para acertar lá.' : '', valores: { ...v, ag: NA_AGENDA.find(x => igual(x, v.ag)) || 'Não' },
+      const parc = T('epar').map(p => String(p.nome)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt')), v = r || { sit: 'Planejando', tar: 'Sim', ...pre };
+      formulario({ titulo: r ? 'Editar evento' : 'Novo evento', valores: { ...v, ag: NA_AGENDA.find(x => igual(x, v.ag)) || NA_AGENDA[0] },
         campos: [ { k: 'nome', l: 'Nome do evento', req: 1 }, { k: 'tipo', l: 'Tipo', t: 'select', o: ['', ...TIPOS], meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: SITS, meia: 1 },
           { k: 'data', l: 'Começa em', t: 'date', meia: 1 }, { k: 'hora', l: 'Horário', t: 'time', meia: 1 }, { k: 'fim', l: 'Termina em (se for outro dia)', t: 'date', meia: 1 }, { k: 'hfim', l: 'Termina às', t: 'time', meia: 1 },
           { k: 'local', l: 'Local', meia: 1 }, { k: 'resp', l: 'Responsável', list: nomesMembros(), meia: 1 }, { k: 'pub', l: 'Para quem', list: ['Todos', 'Casais', 'Mulheres', 'Homens', 'Jovens', 'Crianças', 'Comunidade'], meia: 1 }, { k: 'meta', l: 'Público esperado', t: 'num', meia: 1 },
           { k: 'orc', l: 'Orçamento (R$)', t: 'money', meia: 1 }, { k: 'link', l: 'Link de inscrição', meia: 1 }, ...(parc.length ? [{ k: 'parc', l: 'Parceiros', t: 'checks', o: parc }] : []), { k: 'desc', l: 'Descrição', t: 'area' },
-          ...(podeAgenda ? [{ k: 'ag', l: 'Google Agenda', t: 'select', o: NA_AGENDA }] : []),
+          ...(podeAgenda ? [{ k: 'ag', l: 'Colocar no Google Agenda', t: 'select', o: NA_AGENDA }] : []),
           ...(r ? [{ k: 'pres', l: 'Quantas pessoas vieram', t: 'num' }, { k: 'aval', l: 'O que funcionou e o que melhorar', t: 'area' }] : pre._copia ? [] : [{ k: 'tar', l: 'Criar a lista de tarefas sugerida', t: 'select', o: ['Sim', 'Não'] }]) ],
         onSalvar: async o => {
           const d = toDate(o.data), f = toDate(o.fim), tar = o.tar; delete o.tar;
           if (f && !d) throw new Error('falta a data de início.');
           if (f && f < d) throw new Error('o evento termina antes de começar.');
           if (o.link && !site(o.link)) throw new Error('o link de inscrição não parece um endereço de site.');
-          if (quer(o.ag) && !d) throw new Error('para ir ao Google Agenda o evento precisa de data.');
           if (!o.orc) o.orc = '';
           o.id = r?.id || novoId();
-          if (podeAgenda) o.agid = await sincroniza(r, o);
-          try { await salvar('evt', r, o); } catch (e) { if (o.agid && !r?.agid) await agenda('DELETE', o.agid).catch(() => {}); throw e; }
+          await salvar('evt', r, o);
+          const falta = await alinha();
           S0.id = o.id;
           let aviso = r ? 'Evento atualizado.' : 'Evento criado.';
           try {
             if (!r){ const novas = pre._copia ? copiaTarefas(pre._copia, o.id, d) : tar === 'Sim' ? tarefasDe(o.id, o.tipo, d, o.resp) : []; if (novas.length) await incluirMuitos('etar', novas); }
             if (pre._ideia) await salvar('eide', T('eide').find(i => i._linha === pre._ideia._linha && i.ideia === pre._ideia.ideia) || pre._ideia, { sit: 'Virou evento' });
-            if (!r) await carregar(true);
+            if (!r || !G.LIDER) await carregar(true);
           } catch (e) { aviso = 'O evento foi criado, mas faltou gravar as tarefas ou a ideia: ' + e.message; }
-          toast(aviso); if (location.hash !== '#g-eventos') location.hash = '#g-eventos';
+          toast(aviso + falta); if (location.hash !== '#g-eventos') location.hash = '#g-eventos';
         },
-        onApagar: r && (async () => { if (podeAgenda && r.agid) await agenda('DELETE', r.agid);
-          for (const k of ['etar', 'eequ', 'ecus']){ const l = doEv(k, r.id); if (r.id && l.length) await api.apagarVarias(l[0]._sid, l.map(x => x._linha)); }
-          await api.apagar(r._sid, r._linha, r._raw); S0.id = null; await carregar(true); }) });
+        onApagar: r && (async () => { for (const k of ['etar', 'eequ', 'ecus']){ const l = doEv(k, r.id); if (r.id && l.length) await api.apagarVarias(l[0]._sid, l.map(x => x._linha)); }
+          await api.apagar(r._sid, r._linha, r._raw); S0.id = null; const falta = await alinha(); await carregar(true); if (falta) setTimeout(() => toast('Apagado no app.' + falta), 50); }) });
     }
     const copiaTarefas = (e, id, d) => doEv('etar', e.id).map(t => { const p = toDate(t.prazo); return { ev: id, tarefa: t.tarefa, resp: t.resp, prazo: p && e.d && d ? fmtD(soma(d, Math.round((p - e.d) / 864e5))) : '', sit: 'A fazer', obs: t.obs }; });
     const duplicar = e => { const { nome, tipo, hora, hfim, local, resp, pub, meta, orc, parc, desc } = e.r; formEvento(null, { nome, tipo, hora, hfim, local, resp, pub, meta, orc, parc, desc, _copia: e }); };
@@ -227,8 +194,8 @@ const MODELO = [
       app().innerHTML = topo + nav + '<div class="carreg" id="evA">Carregando a agenda…</div>';
       const g = ligado('agenda') ? await G.eventos(ini, fim) : [];
       if (st.v !== 'g-eventos' || S0.v !== 'agenda' || S0.id || S0.y !== y || S0.m !== m || S0.ano !== ano || !$('evA')) return;
-      const meus = evs().filter(e => e.d && e.sit !== 'Cancelado' && e.d < fim && e.f >= ini), ids = new Set(evs().map(e => String(e.r.agid)).filter(Boolean));
-      const l = [...meus.map(e => ({ ini: e.d, fim: e.f, t: e.nome, h: e.r.hora, id: e.id, s: e.sit })), ...(g || []).filter(x => !ids.has(String(x.id)) && x.ini).map(x => ({ ini: new Date(x.ini.getFullYear(), x.ini.getMonth(), x.ini.getDate()), t: x.titulo, h: x.dia ? '' : `${pad(x.ini.getHours())}:${pad(x.ini.getMinutes())}`, link: x.link }))].map(x => ({ ...x, fim: x.fim || x.ini })).sort((a, b) => a.ini - b.ini || String(a.h).localeCompare(String(b.h)));
+      const mesmo = (t, d) => fold(t) + '|' + fmtD(d), meus = evs().filter(e => e.d && e.sit !== 'Cancelado' && e.d < fim && e.f >= ini), ids = new Set([...evs().map(e => semDominio(e.r.agid)), ...meus.map(e => mesmo(e.nome, e.d))].filter(Boolean));
+      const l = [...meus.map(e => ({ ini: e.d, fim: e.f, t: e.nome, h: e.r.hora, id: e.id, s: e.sit })), ...(g || []).filter(x => x.ini && !ids.has(semDominio(x.id)) && !ids.has(mesmo(x.titulo, x.ini))).map(x => ({ ini: new Date(x.ini.getFullYear(), x.ini.getMonth(), x.ini.getDate()), t: x.titulo, h: x.dia ? '' : `${pad(x.ini.getHours())}:${pad(x.ini.getMinutes())}`, link: x.link }))].map(x => ({ ...x, fim: x.fim || x.ini })).sort((a, b) => a.ini - b.ini || String(a.h).localeCompare(String(b.h)));
       const c = $('evA'); c.className = 'evg';
       const av = g ? '' : '<div class="aviso">Não consegui ler o Google Agenda agora. Aqui estão só os eventos cadastrados neste menu.</div>';
       const linha = x => `<div class="li"><span class="dt${x.id ? ' on' : ''}">${bloco(x.ini)}</span><div class="tx"><b>${esc(x.t)}</b><small>${DIAS[x.ini.getDay()]}${x.h ? ' · ' + esc(x.h) : ''}${x.id ? ` · ${x.s}` : ' · Google Agenda'}</small></div>${x.id ? `<button class="bl" data-ev-abre="${esc(x.id)}">Abrir</button>` : ''}</div>`;
