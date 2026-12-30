@@ -1,22 +1,23 @@
 /* =========================================================
-   GESTÃO DA IGREJA — área do administrador
+   ÁTRIO APP: área do administrador
    Carregado só no modo admin. Os dados ficam numa planilha
    PRIVADA, lida com o login Google de quem está acessando.
    ========================================================= */
 (() => {
-/* ---------- CONFIGURAÇÃO — preencha uma vez ---------- */
-const CONFIG = {
-  CLIENT_ID: '782189509303-j2fll05voih4c9hu78kee5vdgkoan18l.apps.googleusercontent.com',// ID do cliente OAuth do Google Cloud (termina em .apps.googleusercontent.com)
-  GESTAO_ID: '1pvmNLY545N3qQm0F8ocIenG-srNf1bANQQa3NMdgQn4',      // código da planilha privada (entre /d/ e /edit no endereço)
-  AGENDA_ID: 'imwengenhocotia@gmail.com',      // ID do Google Agenda da igreja (vazio = agenda principal de quem entrou)
-  IGREJA: 'IMW Engenho'// nome da igreja, usado nas mensagens de WhatsApp
-};
-/* ----------------------------------------------------- */
-
-const DEMO = /[?&#]demo\b/i.test(location.href);
-let local = {}; try { local = JSON.parse(localStorage.getItem('gestao-cfg')) || {}; } catch {}
-const cfg = k => (local[k] || CONFIG[k] || '').trim();
-const SCOPES = 'openid email https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/calendar.readonly';
+/* Este arquivo é IGUAL em todas as igrejas. O que é de cada igreja fica no config.js. */
+const APP = window.APP, ANO = APP.ANO, LV = window.LOUVOR;
+const { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NOME, IC, folha, grade } = window.APP;
+const CHAVE = { IGREJA: 'NOME', GESTAO_ID: 'PLANILHA_GESTAO' };
+const cfg = k => String(C[CHAVE[k] || k] || '').trim();
+try { localStorage.removeItem('gestao-cfg'); } catch {}
+const SCOPES = 'openid email https://www.googleapis.com/auth/spreadsheets' + (ligado('agenda') ? ' https://www.googleapis.com/auth/calendar.readonly' : '');
+const TRILHA = C.TRILHA_NOME || 'Trilha de discipulado';
+const DIA_MEIO = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][MEIO];
+/* de qual recurso depende cada aba da planilha e cada tela */
+const ABA_REC = { amigos: 'amigos', oracao: 'oracao', fin: 'financeiro', freq: 'frequencia', trilha: 'trilha', cuidado: 'cuidado', visitas: 'cuidado', dizimos: 'importar_imwplus', lesc: 'louvor', lres: 'louvor', lmus: 'louvor', lequ: 'louvor', lind: 'louvor', lavi: 'louvor' };
+const TELA_REC = { 'g-amigos': 'amigos', 'g-oracao': 'oracao', 'g-fin': 'financeiro', 'g-freq': 'frequencia', 'g-trilha': 'trilha', 'g-cuidado': 'cuidado', 'g-agenda': 'agenda', 'g-louvor': 'louvor' };
+const abaLigada = k => k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]);
+const telaLigada = h => h === 'g-acesso' ? !!PIN_URL || DEMO : !TELA_REC[h] || ligado(TELA_REC[h]);
 
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -80,7 +81,7 @@ const TABS = {
     ['necs','Áreas de necessidade',['areas','necessidade']], ['sit','Situação',['situacao','status']], ['resp','Responsável pelo contato',['responsavel']],
     ['obs','Observações',['observ','obs']] ] },
   oracao: { titulo: 'Pedidos de oração', cols: [
-    ['data','Data',['data']], ['nome','Nome',['nome']], ['pedido','Pedido',['pedido']], ['area','Área',['area']], ['sit','Situação',['situacao','status']] ] },
+    ['data','Data',['data']], ['nome','Nome',['nome']], ['pedido','Pedido',['pedido']], ['area','Área',['area']], ['sit','Situação',['situacao','status']], ['lib','Mostrar aos servos',['mostrar aos servos']] ] },
   fin: { titulo: 'Financeiro', cols: [
     ['data','Data',['data']], ['tipo','Tipo',['tipo']], ['cat','Categoria',['categoria']], ['desc','Descrição',['descricao']],
     ['valor','Valor',['valor']], ['forma','Forma de pagamento',['forma']],
@@ -88,7 +89,7 @@ const TABS = {
   freq: { titulo: 'Frequência', cols: [
     ['data','Data',['data']], ['culto','Culto',['culto']], ['pres','Presentes',['presentes','total']], ['adu','Adultos',['adultos','membros']],
     ['cri','Crianças',['criancas','adolescentes']], ['beb','Bebês',['bebes']], ['vis','Visitantes',['visitantes']], ['obs','Observações',['observ','obs']] ] },
-  trilha: { titulo: 'Trilha do Recomeço', cols: [
+  trilha: { titulo: TRILHA, cols: [
     ['nome','Nome',['nome']], ['whats','WhatsApp',['whatsapp','celular','telefone']], ['origem','Origem',['origem']], ['fase','Fase',['fase','etapa']],
     ['sit','Situação',['situacao','status']], ['inicio','Início',['inicio','data']], ['resp','Responsável',['responsavel']], ['obs','Observações',['observ','obs']] ] },
   cuidado: { titulo: 'Núcleo de cuidado', cols: [
@@ -99,6 +100,14 @@ const TABS = {
     ['end','Endereço',['endereco']], ['resp','Responsável',['responsavel','quem vai']], ['sit','Situação',['situacao','status']], ['anot','Anotações',['anotac','observ']] ] },
   pins: { titulo: 'PINs da escala', cols: [
     ['nome','Nome',['nome']], ['hash','Hash do PIN',['hash']], ['criado','Criado em',['criado']] ] },
+  lesc: { titulo: 'Louvor - Escalas', cols: [ ['id','ID',['id']], ['data','Data',['data']], ['hora','Horário',['horario']], ['culto','Culto',['culto']], ['equipe','Equipe',['equipe']], ['rep','Repertório',['repertorio']],
+    ['edata','Ensaio (data)',['ensaio (data)']], ['ehora','Ensaio (horário)',['ensaio (horario)']], ['eloc','Ensaio (local)',['ensaio (local)']], ['obs','Observações',['observacoes']], ['sit','Situação',['situacao']] ] },
+  lres: { titulo: 'Louvor - Respostas', cols: [ ['escala','Escala',['escala']], ['nome','Nome',['nome']], ['resp','Resposta',['resposta']], ['motivo','Motivo',['motivo']], ['em','Respondido em',['respondido em']] ] },
+  lmus: { titulo: 'Louvor - Músicas', cols: [ ['nome','Nome',['nome']], ['artista','Artista',['artista']], ['tom','Tom',['tom']], ['bpm','BPM',['bpm']], ['tema','Temas',['temas']], ['sit','Situação',['situacao']], ['cifra','Cifra e letra',['cifra e letra']],
+    ['lcifra','Link da cifra',['link da cifra']], ['lvideo','Link do vídeo',['link do video']], ['obs','Observações',['observacoes']] ] },
+  lequ: { titulo: 'Louvor - Equipe', cols: [ ['nome','Nome',['nome']], ['func','Funções',['funcoes']], ['obs','Observações',['observacoes']] ] },
+  lind: { titulo: 'Louvor - Indisponibilidade', cols: [ ['nome','Nome',['nome']], ['de','De',['de']], ['ate','Até',['ate']], ['motivo','Motivo',['motivo']] ] },
+  lavi: { titulo: 'Louvor - Avisos', cols: [ ['data','Data',['data']], ['aviso','Aviso',['aviso']], ['ate','Mostrar até',['mostrar ate']] ] },
   dizimos: { titulo: 'Dízimos', cols: [
     ['data','Data',['data']], ['pessoa','Pessoa',['pessoa','nome','pagante']], ['valor','Valor',['valor']], ['conta','Conta',['conta']], ['origem','Origem',['origem']] ] }
 };
@@ -192,12 +201,12 @@ function demoStore(){
   S['Frequência'] = [TABS.freq.cols.map(c => c[1])];
   for (let k = 1; k < 120; k++){ const x = new Date(hoje); x.setDate(x.getDate() - k); if (x.getFullYear() !== y) break;
     if (x.getDay() === 0) { const a = 90 + (k * 7) % 31, c = 20 + k % 9, b = 4 + k % 3; S['Frequência'].push([fmtD(x), 'Domingo - Celebração', a + c + b, a, c, b, 2 + k % 5, '']); }
-    if (x.getDay() === 3) { const a = 45 + (k * 5) % 17, c = 6 + k % 4, b = k % 3; S['Frequência'].push([fmtD(x), 'Quarta', a + c + b, a, c, b, k % 3, '']); } }
-  S['Trilha do Recomeço'] = [TABS.trilha.cols.map(c => c[1]),
-    ['Juliana Freitas','(11) 99876-5432','Visitante','Café de boas-vindas','Convidado',d(Math.max(1, hoje.getDate()-5)),'Ana Paula Souza',''],
-    ['Roberto Dias','(11) 91234-0000','Visitante','Primeiros passos','Participando',d(5,(m+11)%12, m ? y : y-1),'Carla Mendes',''],
-    ['Diego Alves','(11) 95555-4444','Membro','Primeiros passos','Participando',d(1),'',''],
-    ['Fábio Nunes','(11) 93333-6666','Membro','Oficina da alma','Concluiu',d(1, (m+10)%12, m > 1 ? y : y-1),'','']];
+    if (x.getDay() === MEIO) { const a = 45 + (k * 5) % 17, c = 6 + k % 4, b = k % 3; S['Frequência'].push([fmtD(x), DIA_MEIO, a + c + b, a, c, b, k % 3, '']); } }
+  S[TRILHA] = [TABS.trilha.cols.map(c => c[1]),
+    ['Juliana Freitas','(11) 99876-5432','Visitante',FASES[0],'Convidado',d(Math.max(1, hoje.getDate()-5)),'Ana Paula Souza',''],
+    ['Roberto Dias','(11) 91234-0000','Visitante',FASES[1],'Participando',d(5,(m+11)%12, m ? y : y-1),'Carla Mendes',''],
+    ['Diego Alves','(11) 95555-4444','Membro',FASES[1],'Participando',d(1),'',''],
+    ['Fábio Nunes','(11) 93333-6666','Membro',FASES[2] || FASES[0],'Concluiu',d(1, (m+10)%12, m > 1 ? y : y-1),'','']];
   S['Núcleo de cuidado'] = [TABS.cuidado.cols.map(c => c[1]),
     ['Dona Maria Aparecida','(11) 98000-1111','Rua das Acácias, 45','Idosa, mora sozinha','Alta','Carla Mendes','Em acompanhamento',d(2),''],
     ['Elaine Rocha','(11) 94444-5555','','Afastada da igreja','Média','Ana Paula Souza','Em acompanhamento',d(1),''],
@@ -208,6 +217,13 @@ function demoStore(){
     [vd(4),'19:30','Família Prado','Visita','Av. Central, 900','Bruno Lima, Fábio Nunes','Agendada',''],
     [vd(-1),'10:00','Elaine Rocha','Ligação','','Ana Paula Souza','Agendada',''],
     [vd(-6),'16:00','Família Prado','Visita','Av. Central, 900','Bruno Lima','Realizada','Oramos com a família']];
+  const X = LV.demo;
+  S['Louvor - Escalas'] = [TABS.lesc.cols.map(c => c[1]), ...X.escalas().map(e => TABS.lesc.cols.map(([k]) => e[k] ?? ''))];
+  S['Louvor - Respostas'] = [TABS.lres.cols.map(c => c[1]), ...X.respostas().map(e => TABS.lres.cols.map(([k]) => e[k] ?? ''))];
+  S['Louvor - Músicas'] = [TABS.lmus.cols.map(c => c[1]), ...X.musicas().map(e => TABS.lmus.cols.map(([k]) => (k === 'cifra' ? e.texto : e[k]) ?? ''))];
+  S['Louvor - Equipe'] = [TABS.lequ.cols.map(c => c[1]), ...X.equipe().map(e => [...e, ''])];
+  S['Louvor - Indisponibilidade'] = [TABS.lind.cols.map(c => c[1]), ['Elaine', vd(10), vd(16), 'Férias']];
+  S['Louvor - Avisos'] = [TABS.lavi.cols.map(c => c[1]), [fmtD(hoje), 'Ensaio geral no sábado, às 16h, no templo.', '']];
   return S;
 }
 const demo = {
@@ -226,7 +242,7 @@ const demo = {
     for (let k = -40; k < 400; k++){
       const x = new Date(hoje); x.setDate(x.getDate() + k);
       if (x.getDay() === 0){ const a = new Date(x); a.setHours(18,30); add(a, 'Culto de celebração', 18, 'Templo'); }
-      if (x.getDay() === 3){ const a = new Date(x); a.setHours(20); add(a, 'Culto de quarta', 20, 'Templo'); }
+      if (x.getDay() === MEIO){ const a = new Date(x); a.setHours(20); add(a, 'Culto de ensino', 20, 'Templo'); }
       if (x.getDay() === 6 && x.getDate() <= 7){ const a = new Date(x); a.setHours(9); add(a, 'Reunião de líderes', 9, 'Sala 2'); }
       if (x.getDate() === 15 && x.getMonth() % 2 === 0) add(new Date(x), 'Ação social no bairro', null, 'Praça central');
     }
@@ -255,9 +271,10 @@ async function carregar(force){
       db.erro = '';
       db.meta = await api.meta();
       const nomes = db.meta.abas.map(a => a.title);
-      db.faltando = Object.entries(TABS).filter(([k, t]) => !nomes.includes(t.titulo) && !(t.form && nomes.some(n => /^respostas ao formul/i.test(fold(n))))).map(([k]) => k);
+      db.faltando = Object.entries(TABS).filter(([k, t]) => abaLigada(k) && !nomes.includes(t.titulo) && !(t.form && nomes.some(n => /^respostas ao formul/i.test(fold(n))))).map(([k]) => k);
       const ler = [];
       for (const [k, t] of Object.entries(TABS)){
+        if (!abaLigada(k)) continue;
         const ts = nomes.filter(n => n === t.titulo || (t.form && /^respostas ao formul/i.test(fold(n))));
         ler.push(...ts.map(n => [k, n]));
       }
@@ -321,231 +338,96 @@ function sair(silencioso){
 }
 
 /* ---------- ícones ---------- */
-const I = p => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
-const IC = {
-  painel: I('<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>'),
-  escala: I('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
-  membros: I('<circle cx="9" cy="8" r="4"/><path d="M2 21c1-4 4-6 7-6s6 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M22 21c-.6-2.6-2-4.4-4-5.3"/>'),
-  bolo: I('<path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 .5M12 11V7M12 4.5V4"/>'),
-  coracao: I('<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>'),
-  oracao: I('<path d="M12 3v6M9 6h6"/><path d="M5 21v-6a7 7 0 0 1 14 0v6z"/>'),
-  fin: I('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>'),
-  agenda: I('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 18h2"/>'),
-  config: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
-  zap: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.3-.5 0-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>',
-  mais: I('<path d="M12 5v14M5 12h14"/>'),
-  sair: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
-  planilha: I('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/>'),
-  menu: I('<path d="M4 6h16M4 12h16M4 18h16"/>'),
-  print: I('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'),
-  freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
-  trilha: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
-  cuidado: I('<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8L14.4 13"/><path d="m2 15 6 6"/>'),
-  ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
-};
+/* menu: [tela, nome, ícone, grupo] */
 const NAV = [
-  ['g-painel','Painel',IC.painel], ['inicio','Escalas',IC.escala], ['g-freq','Frequência',IC.freq], ['g-membros','Membresia',IC.membros], ['g-aniver','Aniversariantes',IC.bolo],
-  ['g-amigos','Amigos do coração',IC.coracao], ['g-trilha','Trilha do Recomeço',IC.trilha], ['g-cuidado','Núcleo de cuidado',IC.cuidado],
-  ['g-oracao','Pedidos de oração',IC.oracao], ['g-fin','Financeiro',IC.fin], ['g-agenda','Agenda',IC.agenda], ['g-acesso','PINs da escala',IC.membros]
-];
-
-/* ---------- estilos ---------- */
-document.head.insertAdjacentHTML('beforeend', `<style>
-body.adm{padding-left:260px}
-#gSide{position:fixed;inset:0 auto 0 0;width:260px;background:#1d2b53;color:#e8ecf6;display:flex;flex-direction:column;padding:18px 12px;z-index:20;overflow-y:auto}
-#gSide .brand{display:flex;align-items:center;gap:10px;padding:4px 10px 18px;font-weight:800;font-size:17px;color:#fff;line-height:1.2}
-#gSide .brand small{display:block;font-weight:600;font-size:12.5px;color:#a9b4d6}
-#gSide .logo{width:38px;height:38px;border-radius:12px;background:#2a5bd7;display:grid;place-items:center;flex:none;color:#fff}
-#gSide nav{display:grid;gap:2px}
-#gSide a,#gSide button.it{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;color:#d5dbef;text-decoration:none;font-weight:600;font-size:15px;border:0;background:none;width:100%;text-align:left}
-#gSide a:hover,#gSide button.it:hover{background:rgba(255,255,255,.08);color:#fff}
-#gSide a[aria-current=page]{background:#fff;color:#1d2b53}
-#gSide .sep{height:1px;background:rgba(255,255,255,.12);margin:12px 6px}
-#gSide .foot{margin-top:auto;display:grid;gap:2px;padding-top:12px}
-#gSide .conta{font-size:12.5px;color:#a9b4d6;padding:6px 12px;word-break:break-all}
-#gTop{display:none;position:fixed;inset:0 0 auto 0;height:56px;background:#1d2b53;color:#fff;align-items:center;gap:8px;padding:0 8px;z-index:19}
-#gTop button{min-width:44px;min-height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;border-radius:10px}
-#gTop b{font-size:16px}
-#gVeu{display:none}
-@media(max-width:900px){
-  body.adm{padding-left:0;padding-top:56px}
-  #gTop{display:flex}
-  #gSide{transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.3)}
-  #gSide.open{transform:none}
-  #gVeu.on{display:block;position:fixed;inset:0;background:rgba(8,12,30,.45);z-index:18}
-}
-body.gv .app{display:none}
-body:not(.gv) #gApp{display:none}
-#gApp{width:100%;max-width:1180px;margin:0 auto;padding:20px 18px 70px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
-.gh{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.gh h1{font-size:26px;font-weight:800;flex:1;min-width:200px}
-.gh h1 small{display:block;font-size:14.5px;font-weight:600;color:var(--mute);margin-top:4px}
-.gcard{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);padding:18px}
-.gcard>h2{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.gcard>h2 .n{margin-left:auto;font-size:13px;color:var(--mute);font-weight:700}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-@media(max-width:980px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:16px;display:grid;gap:4px;text-decoration:none;color:var(--ink)}
-.kpi span{font-size:13.5px;font-weight:700;color:var(--mute)}
-.kpi b{font-size:clamp(19px,2.1vw,28px);white-space:nowrap;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
-.kpi small{font-size:13px;color:var(--mute)}
-.up{color:#15803d;font-weight:700}.dn{color:#c2361a;font-weight:700}
-.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
-@media(max-width:980px){.g3{grid-template-columns:1fr 1fr}}
-.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-#agC{display:grid;gap:18px}
-@media(max-width:760px){.g2,.g3,.g21{grid-template-columns:1fr}.gh h1{font-size:22px}.kpi b{font-size:21px}#gApp{padding:16px 12px 60px}}
-.li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.li:first-of-type{border-top:0}
-.li .av2{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--pri-s);color:var(--pri);flex:none}
-.li .tx{flex:1;min-width:0}
-.li .tx b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.li .tx small{display:block;color:var(--mute);font-size:13.5px}
-.vazio{color:var(--mute);font-size:14.5px;padding:8px 0}
-.bz{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;flex:none}
-.bl{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink);flex:none}
-.tag{display:inline-flex;align-items:center;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:700;background:var(--pill);color:var(--ink);white-space:nowrap}
-.tag.ok{background:var(--ok-s);color:#15803d}.tag.az{background:var(--pri-s);color:var(--pri)}.tag.am{background:#fef3c7;color:#92400e}.tag.cz{background:#eef0f4;color:#5a6478}.tag.vm{background:var(--warn-s);color:var(--warn)}
-.tags{display:flex;gap:6px;flex-wrap:wrap}
-.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.flt input[type=search],.flt select{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card)}
-.flt input[type=search]{flex:1;min-width:200px}
-.tb{width:100%;border-collapse:collapse;font-size:14.5px}
-.tb th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);font-weight:700;padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
-.tb td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-.tb tr[data-ed]{cursor:pointer}
-.tb tr[data-ed]:hover td{background:var(--soft)}
-.tb .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tb .nm{font-weight:700}
-@media(max-width:760px){.tb .hm{display:none}}
-.mnv{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
-.mnv button{min-width:40px;min-height:40px;border:0;background:none;border-radius:10px;font-size:20px;font-weight:700}
-.mnv button:hover{background:var(--soft)}
-.mnv b{min-width:130px;text-align:center;font-size:15px}
-.seg{display:inline-flex;background:var(--pill);border-radius:12px;padding:4px;gap:2px}
-.seg button{min-height:36px;padding:0 14px;border:0;border-radius:9px;background:none;font-weight:700;font-size:14px;color:var(--mute)}
-.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.funil{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-@media(max-width:760px){.funil{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.funil button{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:12px 14px;text-align:left;display:grid;gap:2px;box-shadow:var(--sh)}
-.funil button[aria-pressed=true]{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri) inset}
-.funil b{font-size:26px;font-weight:800}
-.funil span{font-size:13px;font-weight:700;color:var(--mute)}
-.vis{display:grid;gap:12px}
-.vc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;align-items:start}
-.vc .acs{grid-column:2}
-@media(max-width:760px){.vc .acs{grid-column:1/-1}}
-.vc h3{font-size:17px;font-weight:800}
-.vc .meta{color:var(--mute);font-size:13.5px;margin:2px 0 8px}
-.vc .acs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.vc select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-weight:700;font-size:14px}
-.barras{display:grid;gap:10px}
-.barra{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px}
-.barra i{grid-column:1/-1;height:10px;border-radius:5px;background:var(--pill);position:relative;overflow:hidden}
-.barra i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--c);border-radius:5px}
-.barra b{font-variant-numeric:tabular-nums}
-.chart{position:relative}
-.chart svg{width:100%;height:auto;display:block;overflow:visible}
-.chart .tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .1s}
-.chart .tip.on{opacity:1}
-.lg{display:flex;gap:16px;font-size:13.5px;font-weight:600;color:var(--mute);margin-bottom:8px}
-.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:14px;overflow:hidden}
-.cal .dh{font-size:12px;font-weight:800;color:var(--mute);text-transform:uppercase;padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--soft);text-align:center}
-.cal .dc{min-height:104px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
-.cal .dc.fora{background:var(--soft)}
-.cal .dc.fora .dn2{opacity:.4}
-.cal .dn2{font-size:13px;font-weight:800;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
-.cal .dc.hj .dn2{background:var(--pri);color:#fff}
-.cal .ev{font-size:12px;line-height:1.25;border-radius:6px;padding:3px 6px;background:var(--pri-s);color:var(--pri);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none;display:block}
-.cal .ev.dia{background:#2a5bd7;color:#fff}
-@media(max-width:760px){.cal .dc{min-height:64px;padding:3px}.cal .ev{font-size:0;height:6px;padding:0;border-radius:3px}.cal .dh{padding:6px 2px;font-size:11px}}
-.evl{display:grid;gap:0}
-.evl .li .dt{width:52px;text-align:center;flex:none;border-radius:12px;background:var(--pri-s);color:var(--pri);padding:6px 0;line-height:1.1}
-.evl .li .dt b{display:block;font-size:20px;font-weight:800}
-.evl .li .dt span{font-size:11.5px;font-weight:800;text-transform:uppercase}
-.ano{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-@media(max-width:980px){.ano{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.ano{grid-template-columns:1fr}}
-.ano .gcard h3{font-size:16px;font-weight:800;margin-bottom:6px;display:flex;justify-content:space-between}
-.ano ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13.5px}
-.ano li{display:flex;gap:8px}
-.ano li b{width:30px;flex:none;color:var(--mute);font-variant-numeric:tabular-nums}
-.kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
-@media(max-width:1100px){.kanban{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.kanban{grid-template-columns:1fr}}
-.kb{padding:14px;background:var(--soft)}
-.kb>h2{font-size:15.5px}
-.fn{width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
-.kc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:8px;display:grid;gap:2px}
-.kc small{color:var(--mute);font-size:13px}
-.kc .bl,.kc .bz{min-height:36px;padding:0 10px;font-size:13px}
-.login{max-width:520px;margin:40px auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:30px 24px}
-.login h1{font-size:24px;font-weight:800}
-.login p{color:var(--mute);margin:0}
-.gbtn{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid #dadce0;background:#fff;font-weight:700;display:inline-flex;align-items:center;gap:10px;font-size:15px}
-.aviso{background:#fef3c7;border:1px solid #fde68a;color:#78350f;border-radius:14px;padding:12px 14px;font-size:14.5px}
-.aviso.vm{background:var(--warn-s);border-color:#fbd5c9;color:var(--warn)}
-.ok-box{background:var(--ok-s);border:1px solid #bbf7d0;color:#14532d;border-radius:14px;padding:12px 14px;font-size:14.5px}
-.frm{padding:22px;display:grid;gap:14px}
-.frm h2{font-size:21px;font-weight:800;padding-right:40px}
-.frm label{display:grid;gap:6px;font-weight:700;font-size:14px}
-.frm input:not([type=checkbox]):not([type=radio]),.frm select,.frm textarea{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);font-weight:500;font-size:15px;width:100%}
-.frm textarea{min-height:84px;resize:vertical}
-.frm .g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:520px){.frm .g{grid-template-columns:1fr}}
-.frm fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
-.frm legend{font-weight:700;font-size:14px;margin-bottom:6px;padding:0}
-.ops{display:flex;gap:8px;flex-wrap:wrap}
-.ops label{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:99px;font-weight:600;cursor:pointer}
-.ops label:has(input:checked){background:var(--pri-s);border-color:var(--pri);color:var(--pri)}
-.frm .bt{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:4px}
-.frm .bt .esq{margin-right:auto;color:var(--warn)}
-#gDlg{width:min(620px,96vw)}
-#gDlg form{max-height:88vh;overflow:auto}
-.carreg{display:grid;place-items:center;padding:60px;color:var(--mute)}
-.passo{display:grid;gap:6px;padding:14px 0;border-top:1px solid var(--line)}
-.passo:first-of-type{border-top:0}
-.passo b{font-size:15.5px}
-.passo ol{margin:4px 0 0;padding-left:20px;color:var(--ink);font-size:14.5px;display:grid;gap:4px}
-code{background:var(--pill);border-radius:6px;padding:1px 6px;font-size:13px;word-break:break-all}
-.demo-b{background:#fef3c7;color:#92400e;font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px}
-@media print{
-  body.adm{padding:0!important}
-  #gSide,#gTop,#gVeu,.noprint,#toast{display:none!important}
-  #gApp{padding:0;max-width:none}
-  .gcard,.kpi{box-shadow:none;break-inside:avoid}
-  body{background:#fff}
-}
-</style>`);
+  ['g-painel', 'Painel', IC.painel, ''],
+  ['mes', 'Escalas', IC.escala, 'Cultos'], ['g-louvor', 'Louvor', IC.louvor, 'Cultos'], ['g-freq', 'Frequência', IC.freq, 'Cultos'], ['g-agenda', 'Agenda', IC.agenda, 'Cultos'],
+  ['g-membros', 'Membresia', IC.membros, 'Pessoas'], ['g-aniver', 'Aniversariantes', IC.bolo, 'Pessoas'], ['g-amigos', 'Amigos do coração', IC.coracao, 'Pessoas'],
+  ['g-trilha', TRILHA, IC.trilha, 'Pessoas'], ['g-cuidado', 'Núcleo de cuidado', IC.cuidado, 'Pessoas'], ['g-oracao', 'Pedidos de oração', IC.oracao, 'Pessoas'],
+  ['g-fin', 'Financeiro', IC.fin, 'Administração'], ['g-acesso', 'PINs da escala', IC.chave, 'Administração'], ['g-config', 'Configurar', IC.config, 'Administração']
+].filter(n => telaLigada(n[0]));
+const ABAS_CEL = ['g-painel', 'mes', ligado('louvor') ? 'g-louvor' : 'g-membros'];
 
 /* ---------- casca: menu lateral ---------- */
 document.body.classList.add('adm');
+const PONTOS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+const linkNav = ([h, t, ic]) => `<a href="#${h}" data-h="${h}">${ic}${esc(t)}</a>`, IGR = cfg('IGREJA') || 'Minha igreja';
+const abaCel = h => { const n = NAV.find(x => x[0] === h); return n ? linkNav(n) : ''; };
 document.body.insertAdjacentHTML('afterbegin', `
-<div id="gTop"><button id="gAbrir" aria-label="Abrir menu" aria-expanded="false" aria-controls="gSide">${IC.menu}</button><b id="gTit">Painel</b></div>
-<div id="gVeu"></div>
-<aside id="gSide" aria-label="Menu do administrador">
-  <div class="brand"><span class="logo">${IC.coracao}</span><span>${esc(cfg('IGREJA') || 'Gestão da igreja')}<small>Área do administrador</small></span></div>
-  <nav>${NAV.map(([h, t, ic]) => `<a href="#${h}" data-h="${h}">${ic}${t}</a>`).join('')}</nav>
-  <div class="foot">
-    <div class="sep"></div>
-    <a href="#g-config" data-h="g-config">${IC.config}Configurar</a>
-    <a id="gPlan" href="#" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>
-    <button class="it" id="gSair">${IC.sair}<span>Sair</span></button>
-    <div class="conta" id="gConta"></div>
-  </div>
-</aside>`);
+<aside class="side" id="gSide" aria-label="Menu do administrador">
+  <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}</small></span></div>
+  <nav>${['', 'Cultos', 'Pessoas', 'Administração'].map(gr => (gr ? `<h6>${gr}</h6>` : '') + NAV.filter(n => n[3] === gr).map(linkNav).join('')).join('')}</nav>
+  <div class="foot"><div class="eu">${C.LOGO ? `<img src="${esc(C.LOGO)}" alt="">` : `<i class="av2">${esc(iniciais(IGR))}</i>`}<span>Administrador<small class="gConta"></small></span></div>
+    <button data-sair class="gSairT" aria-label="Sair" title="Sair">${IC.sair}</button></div>
+</aside>
+<div class="topo noprint" id="gTop"><span class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}${DEMO ? ' · demonstração' : ''}</small></span></span>
+  <button class="busca" data-busca aria-label="Buscar">${IC.busca}<span>Buscar pessoa, música ou tela</span><kbd>Ctrl K</kbd></button>
+  <button class="busca opc" data-opcoes aria-label="Mais opções desta tela" hidden>${PONTOS}</button>
+  <button class="btn novo" data-mais-novo>${IC.mais}Novo registro</button></div>
+<nav class="tabs" id="gTabs" aria-label="Menu principal">${abaCel(ABAS_CEL[0])}${abaCel(ABAS_CEL[1])}<button class="fab" data-mais-novo aria-label="Novo registro">${IC.mais}</button>${abaCel(ABAS_CEL[2])}<button data-g-mais>${IC.grade}Mais</button></nav>`);
 document.querySelector('.app').insertAdjacentHTML('afterend', `<main id="gApp" aria-live="polite"></main>
 <dialog id="gDlg" aria-labelledby="gDlgT"><form class="frm" id="gFrm" method="dialog"></form></dialog>`);
-const menu = abrir => { $('gSide').classList.toggle('open', abrir); $('gVeu').classList.toggle('on', abrir); $('gAbrir').setAttribute('aria-expanded', abrir); };
-$('gAbrir').onclick = () => menu(true);
-$('gVeu').onclick = () => menu(false);
-$('gSide').addEventListener('click', e => { if (e.target.closest('a[data-h]')) menu(false); });
-$('gSair').onclick = () => {
-  if (tok) sair();
-  else { try { localStorage.removeItem('escala-admin'); } catch {} location.href = location.pathname.replace(/\/admin\/?$/i, '/'); }
-};
+const urlGestao = () => cfg('GESTAO_ID') && !DEMO ? `https://docs.google.com/spreadsheets/d/${cfg('GESTAO_ID')}/edit` : '';
+const conta = () => DEMO ? 'Modo demonstração' : quem || 'Sem conta Google', rotSair = () => tok ? 'Sair da conta Google' : 'Sair do modo admin';
+const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
+function sairAdmin(){ $('folha').close(); if (tok) sair(); else { try { localStorage.removeItem('escala-admin'); } catch {} location.href = location.pathname.replace(/\/admin\/?$/i, '/'); } }
+
+/* novo registro: o mesmo menu no botão do computador e no + do celular */
+const NOVOS = [['membro', 'Membro', IC.membros], ['amigo', 'Visitante', IC.coracao, 'amigos'], ['freq', 'Frequência', IC.freq, 'frequencia'], ['lesc', 'Escala de louvor', IC.louvor, 'louvor'], ['oracao', 'Pedido de oração', IC.oracao, 'oracao'], ['visita', 'Visita', IC.cuidado, 'cuidado'], ['entrada', 'Entrada', IC.fin, 'financeiro'], ['saida', 'Saída', IC.fin, 'financeiro']];
+const CRIAR = { membro: () => formMembro(), amigo: () => formAmigo(), oracao: () => formOracao(), entrada: () => formFin(null, 'Entrada'), saida: () => formFin(null, 'Saída'), freq: () => formFreq(), trilha: () => formTrilha(), cuidado: () => formCuidado(), visita: () => formVisita(), lesc: () => formEscala(null) };
+const pronto = async () => { if (logado() && !db.carregado) await carregar(); if (logado() && db.carregado) return true; location.hash = '#g-painel'; toast('Entre com a conta Google para continuar.'); return false; };
+const menuNovo = async () => { if (await pronto()) folha('Novo registro', (priTela() ? `<button class="btn pri larg so-cel" data-pri-tela>${priTela().innerHTML}</button>` : '') + `<div class="gr">${NOVOS.filter(n => (innerWidth > 900 || n[0] !== priTela()?.dataset.novo) && (!n[3] || ligado(n[3])) && (n[3] !== 'financeiro' || finLiberado())).map(([k, t, ic]) => `<button data-criar="${k}"><i>${ic}</i>${t}</button>`).join('')}</div>`); };
+
+/* No celular cada linha mostra só o essencial: o WhatsApp vira um ícone e as outras ações vão para "⋯".
+   Os botões originais continuam na página (só ficam escondidos) e são eles que recebem o clique. */
+const visGh = () => document.querySelector(document.body.classList.contains('gv') ? '#gApp .gh' : '#topoEsc');
+const priTela = () => document.body.classList.contains('gv') ? visGh()?.querySelector('.btn.pri') : null;
+const opcTela = () => [...(visGh()?.querySelectorAll('.btn:not(.pri)') || []), ...(document.body.classList.contains('gv') ? app().querySelectorAll('.flt>.btn') : document.querySelectorAll('#tiles [data-rec]:not([hidden]),#planilha'))];
+const guardadas = new WeakMap();
+let opcoes = [];
+function abreOpcoes(l, tit = 'Opções'){ opcoes = l; folha(esc(tit), `<div class="fl solta">${l.map((b, i) => `<button data-op="${i}">${b.innerHTML}</button>`).join('')}</div>`); }
+function enxuga(){
+  const BT = ':is(.bl,.bz,.btn)';
+  const ponto = (l, tit) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'bl pts so-cel'; b.setAttribute('aria-label', 'Mais ações: ' + tit); b.innerHTML = PONTOS; guardadas.set(b, { l, tit }); return b; };
+  for (const li of app().querySelectorAll('.li:not([data-ex])')){ li.dataset.ex = 1;
+    const bs = [...li.querySelectorAll(`:scope>${BT},:scope>.row ${BT},:scope>.tx .row ${BT}`)]; const tg = li.querySelector(':scope>.tag'); if (bs.length < 2 && !(bs.length && tg)) continue;
+    if (tg){ const c = tg.cloneNode(true); c.classList.add('so-cel'); tg.classList.add('so-pc'); li.querySelector('.tx').append(c); }
+    const wa = bs.find(b => b.matches('.bz')), tit = li.querySelector('.tx b')?.textContent || 'Opções'; bs.forEach(b => b.classList.add('so-pc'));
+    for (const r of li.querySelectorAll('.row')) if ([...r.children].every(c => c.matches(BT))) r.classList.add('so-pc');
+    if (wa){ const c = wa.cloneNode(true); c.classList.replace('so-pc', 'so-cel'); li.append(c); }
+    li.append(ponto(bs.filter(b => b !== wa), tit)); }
+  for (const c of app().querySelectorAll('.acs:not([data-ex]),.kc>.row:last-child:not([data-ex]),.lve>.row:not([data-ex])')){ c.dataset.ex = 1;
+    const bs = [...c.querySelectorAll(`:scope>${BT}`)]; if (bs.length < 2) continue;
+    const kc = c.matches('.kc>.row'), wa = bs.find(b => b.matches('.bz')), fica = bs.find(b => b.matches('.pri')) || (!kc && wa) || bs.find(b => b !== wa), l = bs.filter(b => b !== fica && !(kc && b === wa)); l.forEach(b => b.classList.add('so-pc'));
+    fica.classList.add('fica'); c.append(ponto(l, c.closest('article')?.querySelector('h3,.tx b,b')?.textContent || 'Opções')); }
+  document.querySelector('[data-opcoes]').hidden = !opcTela().length;
+}
+
+/* busca geral: telas, pessoas, visitantes e músicas */
+let achados = [];
+async function abrirBusca(){
+  folha('Buscar', `<input class="find" id="bQ" type="search" placeholder="Nome, música ou tela" aria-label="Buscar" autocomplete="off"><div id="bRes"></div>`);
+  $('bQ').oninput = listaBusca; listaBusca(); $('bQ').focus();
+  if (logado() && !db.carregado){ await carregar(); if ($('bQ')) listaBusca(); }
+}
+function listaBusca(){
+  const q = fold($('bQ').value), tem = (...t) => fold(t.join(' ')).includes(q), l = [];
+  for (const n of NAV) if (tem(n[1])) l.push({ ic: n[2], t: n[1], s: 'Abrir tela', f: () => { location.hash = n[0]; } });
+  if (q && db.carregado){
+    for (const m of db.abas.membros || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Membresia', f: () => formMembro(m) });
+    if (ligado('amigos')) for (const m of db.abas.amigos || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Amigos do coração', f: () => formAmigo(m) });
+    if (ligado('louvor')) for (const m of db.abas.lmus || []) if (tem(m.nome, m.artista)) l.push({ ic: IC.louvor, t: m.nome, s: m.artista || 'Música', f: () => LV.abrirPalco([{ n: String(m.nome), tom: '' }], 0, cifraLv, infoLv()) });
+  }
+  achados = l.slice(0, 20);
+  $('bRes').innerHTML = achados.map((x, i) => `<button data-achado="${i}"><i class="av2">${x.ic}</i><span><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span></button>`).join('') || `<p class="vazio">${logado() ? 'Nada encontrado.' : 'Nada encontrado. Entre com a conta Google para buscar pessoas.'}</p>`;
+}
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !$('gDlg').open){ e.preventDefault(); abrirBusca(); } if (e.key === 'Enter' && e.target.id === 'bQ' && achados[0]){ e.preventDefault(); $('folha').close(); achados[0].f(); } });
+document.addEventListener('click', e => { const t = k => e.target.closest(`[data-${k}]`); let b;
+  if (b = t('op')){ const o = opcoes[+b.dataset.op]; $('folha').close(); o.click(); return; }
+  if (t('pri-tela')){ const o = priTela(); $('folha').close(); o?.click(); return; }
+  if (t('opcoes')) return abreOpcoes(opcTela()); if (b = e.target.closest('.pts')){ const g = guardadas.get(b); return abreOpcoes(g.l, g.tit); }
+  if (t('busca')) abrirBusca(); else if (t('mais-novo')) menuNovo(); else if (t('g-mais')) menuMais(); else if (t('sair')) sairAdmin();
+  else if (b = t('criar')){ $('folha').close(); CRIAR[b.dataset.criar](); } else if (b = t('achado')){ $('folha').close(); achados[+b.dataset.achado].f(); } });
 function toast(t){ const el = $('toast'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
 
 /* ---------- estado ---------- */
@@ -629,10 +511,10 @@ function formAmigo(r){
     onApagar: r && apagarReg(r) });
 }
 function formOracao(r){
-  formulario({ titulo: r ? 'Editar pedido' : 'Novo pedido de oração', valores: r || { data: fmtD(hoje), sit: 'Orando', area: st.orArea || '' },
+  formulario({ titulo: r ? 'Editar pedido' : 'Novo pedido de oração', valores: r ? { ...r, lib: r.lib || 'Não' } : { data: fmtD(hoje), sit: 'Orando', area: st.orArea || '', lib: 'Não' },
     campos: [ { k: 'nome', l: 'Quem pediu', list: [...nomesMembros(), 'Anônimo'], meia: 1 }, { k: 'data', l: 'Data', t: 'date', meia: 1 },
       { k: 'pedido', l: 'Pedido', t: 'area', req: 1 }, { k: 'area', l: 'Área', t: 'select', o: ['', ...NECESSIDADES, 'Saúde física', 'Família', 'Trabalho', 'Outros'], meia: 1 },
-      { k: 'sit', l: 'Situação', t: 'select', o: ['Orando', 'Respondido'], meia: 1 } ],
+      { k: 'sit', l: 'Situação', t: 'select', o: ['Orando', 'Respondido'], meia: 1 }, ...(ligado('servo_oracao') ? [{ k: 'lib', l: 'Mostrar aos servos no site', t: 'select', o: ['Não', 'Sim, sem o nome', 'Sim, com o nome'] }] : []) ],
     onSalvar: async o => { await salvar('oracao', r, o); toast('Pedido salvo.'); }, onApagar: r && apagarReg(r) });
 }
 function formFin(r, tipo){
@@ -689,7 +571,7 @@ const lnk = (u, t, cls = 'bz', ic = IC.zap) => u ? `<a class="${cls}" href="${es
 function telaLogin(){
   const semCfg = !DEMO && (!cfg('CLIENT_ID') || !cfg('GESTAO_ID'));
   app().innerHTML = `<div class="gcard login">
-    <span class="logo" style="width:56px;height:56px;border-radius:16px;background:var(--pri);color:#fff;display:grid;place-items:center">${IC.coracao}</span>
+    <img src="/icone-atrio.svg" alt="">
     <h1>Área do administrador</h1>
     ${semCfg ? `<p>Falta ligar o site à sua conta Google e à planilha privada. É feito uma vez só.</p><a class="btn pri" href="#g-config">Configurar agora</a>`
     : `<p>Membresia, visitantes e finanças ficam numa planilha privada. Entre com a conta Google que tem acesso a ela.</p>
@@ -711,56 +593,81 @@ function avisoAbas(){
 }
 
 /* PAINEL */
-async function telaPainel(){
-  const y = hoje.getFullYear(), m = hoje.getMonth();
-  const mem = db.abas.membros || [], am = db.abas.amigos || [];
-  const ativos = mem.filter(r => !fold(r.status) || fold(r.status) === 'ativo').length;
-  const visM = am.filter(r => mesmoMes(toDate(r.data), y, m)).length;
-  const pm = m ? m - 1 : 11, py = m ? y : y - 1;
-  const visA = am.filter(r => mesmoMes(toDate(r.data), py, pm)).length;
-  const f = finMes(y, m);
-  const anivs = aniversariantes(hoje, 7);
-  const contatar = am.filter(r => sitAmigo(r) === 'Novo').sort((a, b) => (toDate(b.data) || 0) - (toDate(a.data) || 0));
-  const orando = (db.abas.oracao || []).filter(r => fold(r.sit) !== 'respondido');
-  const porArea = {};
-  for (const r of orando) porArea[r.area || 'Outros'] = (porArea[r.area || 'Outros'] || 0) + 1;
-  for (const r of am.filter(r => sitAmigo(r) !== 'Virou membro')) for (const n of lista(r.necs)) porArea[n] = (porArea[n] || 0) + 1;
-  const areas = Object.entries(porArea).sort((a, b) => b[1] - a[1]);
-  const maxA = Math.max(1, ...areas.map(a => a[1]));
-  const dd = visM - visA;
-  app().innerHTML = cab('Visão geral', `${DIAS[hoje.getDay()]}, ${hoje.getDate()} de ${MESES[m].toLowerCase()} de ${y}`) + avisoAbas() + `
-  <div class="kpis">
-    <a class="kpi" href="#g-membros"><span>Membros ativos</span><b>${ativos}</b><small>${mem.length} no cadastro</small></a>
-    <a class="kpi" href="#g-amigos"><span>Visitantes em ${MESES[m].toLowerCase()}</span><b>${visM}</b><small>${dd === 0 ? 'igual a' : `<span class="${dd > 0 ? 'up' : 'dn'}">${dd > 0 ? '+' : '−'}${Math.abs(dd)}</span> em relação a`} ${MESES[pm].toLowerCase()}</small></a>
-    ${finLiberado() ? `<a class="kpi" href="#g-fin"><span>Saldo de ${MESES[m].toLowerCase()}</span><b class="${f.saldo < 0 ? 'dn' : ''}">${brlC(f.saldo)}</b><small>${brlC(f.e)} entraram · ${brlC(f.s)} saíram</small></a>` : `<a class="kpi" href="#g-fin"><span>Financeiro</span><b>🔒</b><small>protegido por PIN</small></a>`}
-    <a class="kpi" href="#g-agenda" id="kEv"><span>Próximos 7 dias</span><b>…</b><small>eventos na agenda</small></a>
-  </div>
-  <div class="g3">
-    <section class="gcard"><h2>${IC.bolo}Aniversariantes da semana<span class="n">${anivs.length}</span></h2>
-      ${anivs.length ? anivs.map(a => `<div class="li"><span class="av2">${esc(iniciais(a.r.nome))}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${a.d.getTime() === hoje.getTime() ? '<strong style="color:var(--pri)">Hoje!</strong>' : `${DIAS[a.d.getDay()]}, ${pad(a.d.getDate())}/${pad(a.d.getMonth()+1)}`}${a.idade ? ` · ${a.idade} anos` : ''}</small></div>${lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns')}</div>`).join('') : '<p class="vazio">Ninguém faz aniversário nos próximos 7 dias.</p>'}
-      <a class="bl" href="#g-aniver" style="margin-top:8px">Ver o mês todo</a></section>
-    <section class="gcard"><h2>${IC.coracao}Visitantes para contatar<span class="n">${contatar.length}</span></h2>
-      ${contatar.length ? contatar.slice(0, 6).map(r => `<div class="li"><span class="av2">${esc(iniciais(r.nome))}</span><div class="tx"><b>${esc(r.nome)}</b><small>Visitou em ${fmtD(toDate(r.data)) || '—'}</small></div>${lnk(zap(r.whats, msgBoasVindas(r.nome)), 'Boas-vindas')}</div>`).join('') : '<p class="vazio">Todos os visitantes já receberam contato. 👏</p>'}
-      <a class="bl" href="#g-amigos" style="margin-top:8px">Acompanhar visitantes</a></section>
-    <section class="gcard"><h2>${IC.agenda}Próximos eventos</h2><div id="pEv" class="evl"><p class="vazio">Carregando a agenda…</p></div><a class="bl" href="#g-agenda" style="margin-top:8px">Abrir agenda</a></section>
-  </div>
-  <div class="g2">
-    <section class="gcard"><h2>${IC.trilha}Trilha do Recomeço</h2><div class="barras">${FASES.map((f, i) => { const n = (db.abas.trilha || []).filter(r => faseIdx(r) === i && sitTrilha(r) !== 'Concluiu').length; const mxT = Math.max(1, ...FASES.map((_, j) => (db.abas.trilha || []).filter(r => faseIdx(r) === j && sitTrilha(r) !== 'Concluiu').length)); return `<div class="barra" style="--w:${n / mxT * 100}%;--c:#2a5bd7"><span>${esc(f)}</span><b>${n}</b><i></i></div>`; }).join('')}</div><a class="bl" href="#g-trilha" style="margin-top:12px">Abrir trilha</a></section>
-    <section class="gcard"><h2>${IC.cuidado}Próximas visitas do Núcleo</h2>${(() => { const pv = (db.abas.visitas || []).filter(r => fold(r.sit || 'agendada') === 'agendada').sort((a, b) => (dataHora(a) || 0) - (dataHora(b) || 0)).slice(0, 4);
-      return pv.length ? pv.map(r => { const d = dataHora(r); return `<div class="li"><div class="tx"><b>${esc(r.tipo || 'Visita')}: ${esc(r.pessoa)}</b><small>${d ? `${DIAS[d.getDay()]}, ${fmtD(d).slice(0,5)}` : ''}${r.hora ? ' · ' + esc(r.hora) : ''}${r.resp ? ' · ' + esc(r.resp) : ''}${d && d < hoje ? ' · <strong style="color:var(--warn)">atrasada</strong>' : ''}</small></div></div>`; }).join('') : '<p class="vazio">Nenhuma visita agendada.</p>'; })()}<a class="bl" href="#g-cuidado" style="margin-top:8px">Abrir Núcleo de cuidado</a></section>
-  </div>
-  <section class="gcard"><h2>${IC.oracao}Pedidos de oração por área<span class="n">${orando.length} pedidos ativos + necessidades dos cartões</span></h2>
-    ${areas.length ? `<div class="barras">${areas.map(([a, n]) => `<div class="barra" style="--w:${n / maxA * 100}%;--c:#2a5bd7"><span>${esc(a)}</span><b>${n}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhum pedido ainda.</p>'}
-    <a class="bl" href="#g-oracao" style="margin-top:12px">Ver pedidos</a></section>`;
-  const fim = new Date(hoje); fim.setDate(fim.getDate() + 30);
-  const es = await eventos(hoje, fim);
-  if (st.v !== 'g-painel' || !$('pEv')) return;
-  if (!es){ $('pEv').innerHTML = `<p class="vazio">${esc(ev.erro || 'Agenda indisponível.')}</p>`; $('kEv').querySelector('b').textContent = '—'; return; }
-  const s7 = new Date(hoje); s7.setDate(s7.getDate() + 7);
-  $('kEv').querySelector('b').textContent = es.filter(e => e.ini < s7).length;
-  $('pEv').innerHTML = es.length ? es.slice(0, 5).map(itemEv).join('') : '<p class="vazio">Nenhum evento nos próximos 30 dias.</p>';
+const mesesPub = new Map();
+const mesPub = async (y, m) => { if (y !== ANO || m < 0 || m > 11) return null; const k = `${y}-${m}`; if (!mesesPub.has(k)) mesesPub.set(k, APP.mes(m).catch(() => { mesesPub.delete(k); return null; })); return mesesPub.get(k); };
+async function proximoCulto(){
+  const y = hoje.getFullYear(), m0 = y < ANO ? 0 : y > ANO ? 12 : hoje.getMonth();
+  for (let m = m0; m < Math.min(12, m0 + 3); m++){ const md = await mesPub(ANO, m); const cu = md?.cultos.find(c => c.data >= hoje); if (cu) return { cu, areas: md.areas }; }
+  return null;
 }
-const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b><span>${MESES[e.ini.getMonth()].slice(0,3)}</span></span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]} · ${hora(e)}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
+const nomesArea = (a, cu) => a.roles.map(([r]) => cu.slots[a.id + '.' + r]).filter(Boolean);
+const quando = d => { const n = Math.round((d - hoje) / 864e5); return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n < 7 ? `Em ${n} dias` : `${DIAS[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth()+1)}`; };
+const secP = (ic, t, href, corpo, n = '') => `<section class="gcard ps"><h2>${ic}${t}${n !== '' ? `<span class="ct">${n}</span>` : ''}<a class="mais" href="${href}">Ver tudo</a></h2>${corpo}</section>`;
+const secCel = (...a) => secP(...a).replace('gcard ps', 'gcard ps so-pc'); /* no celular fica no menu */
+async function telaPainel(){
+  const y = hoje.getFullYear(), m = hoje.getMonth(), L = ligado;
+  const mem = db.abas.membros || [], am = db.abas.amigos || [], vis = db.abas.visitas || [];
+  const ativos = mem.filter(r => !fold(r.status) || fold(r.status) === 'ativo').length;
+  const visM = am.filter(r => mesmoMes(toDate(r.data), y, m)).length, pm = m ? m - 1 : 11, py = m ? y : y - 1;
+  const dd = visM - am.filter(r => mesmoMes(toDate(r.data), py, pm)).length;
+  const f = finMes(y, m), anivs = aniversariantes(hoje, 7);
+  const contatar = am.filter(r => sitAmigo(r) === 'Novo').sort((a, b) => (toDate(b.data) || 0) - (toDate(a.data) || 0));
+  const freq = (db.abas.freq || []).filter(r => toDate(r.data)).sort((a, b) => toDate(b.data) - toDate(a.data)), ultD = freq.find(r => grupoCulto(r) === 'Domingo');
+  const orando = (db.abas.oracao || []).filter(r => fold(r.sit) !== 'respondido');
+  const abertas = vis.filter(r => fold(r.sit || 'agendada') === 'agendada').sort((a, b) => (dataHora(a) || 0) - (dataHora(b) || 0));
+
+  /* o que pede ação, do mais urgente para o menos */
+  const at = [], acao = (cor, ic, t, s, href, bt = '') => at.push(`<div class="at"><i style="--c:${cor}">${ic}</i><a href="${href}"><b>${t}</b><small>${s}</small></a>${bt}</div>`);
+  const atras = abertas.filter(r => toDate(r.data) && toDate(r.data) < hoje);
+  if (L('cuidado') && atras.length) acao('#c02d1c', IC.cuidado, `${atras.length} ${atras.length > 1 ? 'visitas atrasadas' : 'visita atrasada'}`, esc(atras.map(r => r.pessoa).slice(0, 3).join(', ')), '#g-cuidado');
+  if (L('louvor')) for (const e of escalasLouvor().filter(e => e.d >= hoje && e.pub)) for (const r of respostasDe(e.id).filter(r => r.resp === 'Não posso' && lvEquipe(e).some(p => fold(p.n) === fold(r.nome)))) acao('#c02d1c', IC.louvor, `${esc(r.nome)} não pode no louvor`, `${DIAS[e.d.getDay()]}, ${fmtD(e.d).slice(0,5)}. Falta trocar`, '#g-louvor');
+  const nh = anivs.filter(a => +a.d === +hoje);
+  if (nh.length === 1) acao('#8a5200', IC.bolo, `${esc(nh[0].r.nome)} faz aniversário hoje`, nh[0].idade ? `${nh[0].idade} anos` : 'Mande uma mensagem', '#g-aniver', lnk(zap(nh[0].r.whats, msgAniver(nh[0].r.nome)), 'Parabéns'));
+  else if (nh.length) acao('#8a5200', IC.bolo, `${nh.length} aniversários hoje`, esc(nh.map(a => primeiro(a.r.nome)).join(', ')), '#g-aniver');
+  if (L('amigos') && contatar.length) acao('#8a5200', IC.coracao, `${contatar.length} ${contatar.length > 1 ? 'visitantes aguardam' : 'visitante aguarda'} contato`, esc(contatar.slice(0, 3).map(r => primeiro(r.nome)).join(', ')) + (contatar.length > 3 ? ` e mais ${contatar.length - 3}` : ''), '#g-amigos');
+  if (L('frequencia') && freq.length){ const d = new Date(hoje); d.setDate(d.getDate() - (d.getDay() || 7)); if (!freq.some(r => +toDate(r.data) === +d)) acao('#5a6581', IC.freq, 'Frequência de domingo sem registro', fmtD(d), '#g-freq'); }
+
+  const kpi = (href, cor, ic, rot, v, sub) => `<a href="${href}"><i style="--c:${cor}">${ic}</i><span>${rot}</span><b>${v}</b><small>${sub}</small></a>`;
+  const mp = MESES[pm].toLowerCase(), kp = [ kpi('#g-membros', 'var(--pri)', IC.membros, 'Membros ativos', ativos, `${mem.length} no cadastro`),
+    L('amigos') && kpi('#g-amigos', '#c23a72', IC.coracao, `Visitantes em ${MESES[m].toLowerCase()}`, visM, dd === 0 ? `igual a ${mp}` : `<span class="${dd > 0 ? 'up' : 'dn'}">${dd > 0 ? '+' : '−'}${Math.abs(dd)}</span> que ${mp}`),
+    L('frequencia') && kpi('#g-freq', '#0b7f81', IC.freq, 'Último domingo', ultD ? toNum(ultD.pres) : '0', ultD ? `presentes em ${fmtD(toDate(ultD.data)).slice(0,5)}` : 'sem registro'),
+    L('financeiro') && (finLiberado() ? kpi('#g-fin', '#15803d', IC.fin, `Saldo de ${MESES[m].toLowerCase()}`, brlC(f.saldo), `${brlC(f.e)} entraram`) : kpi('#g-fin', '#15803d', IC.cadeado, 'Financeiro', 'Protegido', 'abrir com PIN')) ].filter(Boolean);
+  /* presença nos últimos domingos */
+  const doms = freq.filter(r => grupoCulto(r) === 'Domingo').slice(0, 8).reverse(), pr = doms.map(r => toNum(r.pres)), mxD = Math.max(1, ...pr);
+  const graf = !L('frequencia') ? '' : `<section class="gcard ps gr1"><h2>Presença aos domingos<a class="mais" href="#g-freq">Ver tudo</a></h2>${doms.length ? `<div class="num"><b>${media(pr)}</b><span>pessoas em média, nos últimos ${doms.length} domingos</span></div>
+    <div class="cols" role="group" aria-label="Presença por domingo">${doms.map((r, i) => `<div tabindex="0" aria-label="${fmtD(toDate(r.data)).slice(0,5)}: ${pr[i]} presentes" class="${i === doms.length - 1 ? 'on' : ''}"><i style="--h:${pr[i] / mxD * 100}%"><em>${pr[i]}</em></i><small>${fmtD(toDate(r.data)).slice(0,5)}</small></div>`).join('')}</div>` : '<p class="vazio">Registre a frequência dos cultos para ver o gráfico aqui.</p>'}</section>`;
+
+  const visNovos = L('amigos') && secP(IC.coracao, 'Novos visitantes', '#g-amigos', contatar.length ? contatar.slice(0, 4).map(r => `<div class="li"><span class="av2">${esc(iniciais(r.nome))}</span><div class="tx"><b>${esc(r.nome)}</b><small>${fmtD(toDate(r.data)) || ''}</small></div>${lnk(zap(r.whats, msgBoasVindas(r.nome)), '', 'bz').replace('<a ', '<a aria-label="Mandar boas-vindas" title="Mandar boas-vindas" ')}</div>`).join('') : '<p class="vazio">Todos já receberam contato.</p>', contatar.length);
+  const semana = [ L('agenda') && secP(IC.agenda, 'Agenda', '#g-agenda', '<div id="pEv" class="evl"><p class="vazio">Carregando…</p></div>'),
+    secP(IC.bolo, 'Aniversariantes', '#g-aniver', anivs.length ? anivs.slice(0, 4).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.r.nome))}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${quando(a.d)}</small></div></div>`).join('') : '<p class="vazio">Ninguém nos próximos 7 dias.</p>', anivs.length) ].filter(Boolean);
+
+  const porArea = {}; for (const r of orando) porArea[r.area || 'Outros'] = (porArea[r.area || 'Outros'] || 0) + 1;
+  for (const r of am.filter(r => sitAmigo(r) !== 'Virou membro')) for (const n of lista(r.necs)) porArea[n] = (porArea[n] || 0) + 1;
+  const ars = Object.entries(porArea).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const nf = FASES.map((_, i) => (db.abas.trilha || []).filter(r => faseIdx(r) === i && sitTrilha(r) !== 'Concluiu').length);
+  const cuidado = [ visNovos, L('trilha') && secCel(IC.trilha, esc(TRILHA), '#g-trilha', `<ol class="fs">${FASES.map((n, i) => `<li class="${nf[i] ? 'on' : ''}"><i>${nf[i]}</i><span>${esc(n)}</span></li>`).join('')}</ol>`),
+    L('cuidado') && secCel(IC.cuidado, 'Próximas visitas', '#g-cuidado', abertas.length ? abertas.slice(0, 4).map(r => { const d = toDate(r.data); return `<div class="li"><div class="tx"><b>${esc(r.pessoa)}</b><small>${esc(r.tipo || 'Visita')}${d ? ` · ${d < hoje ? 'atrasada, ' + fmtD(d).slice(0,5) : quando(d)}` : ''}${r.hora ? ', ' + esc(r.hora) : ''}</small></div></div>`; }).join('') : '<p class="vazio">Nenhuma visita agendada.</p>'),
+    (L('oracao') || L('amigos')) && secCel(IC.oracao, 'Oração por área', L('oracao') ? '#g-oracao' : '#g-amigos', ars.length ? `<ul class="arl">${ars.map(([a, n]) => `<li><span>${esc(a)}</span><b>${n}</b></li>`).join('')}</ul>` : '<p class="vazio">Nenhum pedido ainda.</p>') ].filter(Boolean);
+
+  const q = cuidado.length % 3 ? 'q' : '';
+  app().innerHTML = cab('Visão geral', `${DIAS[hoje.getDay()]}, ${hoje.getDate()} de ${MESES[m].toLowerCase()} de ${y}`) + avisoAbas() + `<div class="dash">
+  <nav class="card kps" aria-label="Números">${kp.join('')}</nav>
+  ${graf}<section class="capa${graf ? '' : ' larga'}" id="pCu"><small>Próximo culto</small><p>Carregando a escala…</p></section>
+  <section class="gcard ps at1"><h2>Precisa de atenção${at.length ? `<span class="ct vm">${at.length}</span>` : ''}</h2><div class="ats">${at.slice(0, 3).join('') + (at.length > 3 ? `<details class="dmais"><summary>Ver mais ${at.length - 3}</summary>${at.slice(3).join('')}</details>` : '') || '<p class="vazio">Tudo em dia por aqui.</p>'}</div></section>
+  ${semana.join('')}
+  ${cuidado.length ? `<h2 class="pt so-pc">Cuidado com as pessoas</h2>${cuidado.map(c => c.replace('gcard ps', 'gcard ps ' + q)).join('')}` : ''}</div>`;
+  proximoCulto().then(p => { const el = $('pCu'); if (!el || st.v !== 'g-painel') return;
+    if (!p){ el.innerHTML = '<small>Próximo culto</small><p>Nenhum culto futuro na planilha da escala.</p>'; return; }
+    const { cu, areas } = p, pri = areas.filter(a => /prega|palavra|oferta|diacon|louvor/.test(a.id)).slice(0, 4), faltam = areas.filter(a => !nomesArea(a, cu).length);
+    el.innerHTML = `<div class="hd"><span class="hdt"><b>${pad(cu.data.getDate())}</b>${MESES[cu.data.getMonth()].slice(0,3)}</span><div><small>Próximo culto: ${quando(cu.data).toLowerCase()}</small><h2>${esc(cu.tipo)}</h2></div></div>
+      <dl>${pri.map(a => { const n = nomesArea(a, cu); return `<div><dt>${esc(a.nome)}</dt><dd>${n.length ? esc(n.slice(0, 3).join(', ')) + (n.length > 3 ? ` e mais ${n.length - 3}` : '') : '<i>a definir</i>'}</dd></div>`; }).join('')}</dl>
+      <div class="hf"><p>${faltam.length ? `${faltam.length} de ${areas.length} áreas ainda sem ninguém` : 'Todas as áreas preenchidas'}</p><a href="#enviar">Enviar no WhatsApp</a><a href="#mes">Ver escala</a></div>`; });
+  if (!L('agenda')) return;
+  const fim = new Date(hoje); fim.setDate(fim.getDate() + 30);
+  const es = await eventos(hoje, fim); if (st.v !== 'g-painel' || !$('pEv')) return;
+  $('pEv').innerHTML = !es ? `<p class="vazio">${esc(ev.erro || 'Agenda indisponível.')}</p>` : es.length ? es.slice(0, 4).map(itemEv).join('') : '<p class="vazio">Nada nos próximos 30 dias.</p>';
+}
+const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b>${MESES[e.ini.getMonth()].slice(0,3)}</span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]} · ${hora(e)}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
 
 /* MEMBRESIA */
 function telaMembros(){
@@ -770,8 +677,8 @@ function telaMembros(){
   app().innerHTML = cab('Membresia', `${mem.length} pessoas no cadastro`, `<button class="btn pri" data-novo="membro">${IC.mais}Novo membro</button>`) + avisoAbas() + `
   <div class="flt"><input type="search" id="mBusca" placeholder="Buscar por nome, telefone ou ministério" value="${esc(st.busca)}" aria-label="Buscar membros">
     <select id="mMin" aria-label="Ministério"><option value="">Todos os ministérios</option>${todosMin().map(x => `<option${x === st.min ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-  <div class="row" role="group" aria-label="Status">${['Todos', ...sts].map(s => `<button class="chip" data-st="${esc(s)}" aria-pressed="${(st.status || 'Todos') === s}">${esc(s)} <span style="color:var(--mute)">${s === 'Todos' ? mem.length : cont(s)}</span></button>`).join('')}</div>
-  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hm">Aniversário</th><th class="hm">Ministérios</th><th>Status</th></tr></thead><tbody id="mLista"></tbody></table></div></section>`;
+  <div class="row chips" role="group" aria-label="Status">${['Todos', ...sts].map(s => `<button class="chip" data-st="${esc(s)}" aria-pressed="${(st.status || 'Todos') === s}">${esc(s)} <span style="color:var(--mute)">${s === 'Todos' ? mem.length : cont(s)}</span></button>`).join('')}</div>
+  <section class="gcard tabela"><div class="scroll"><table class="tb tl"><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hm">Aniversário</th><th class="hm">Ministérios</th><th>Status</th></tr></thead><tbody id="mLista" class="${fold(st.status) === 'ativo' ? 'um' : ''}"></tbody></table></div></section>`;
   listaMembros();
   $('mBusca').oninput = e => { st.busca = e.target.value; listaMembros(); };
   $('mMin').onchange = e => { st.min = e.target.value; listaMembros(); };
@@ -782,7 +689,7 @@ function listaMembros(){
     && (!st.min || lista(r.mins).includes(st.min))
     && (!q || fold([r.nome, r.whats, r.mins, r.email].join(' ')).includes(q) || String(r.whats).replace(/\D/g,'').includes(q.replace(/\D/g,'') || '¬')))
     .sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt'));
-  $('mLista').innerHTML = l.length ? l.map(r => { const n = toDate(r.nasc); return `<tr data-ed="membros:${r._aba}:${r._linha}"><td class="nm">${esc(r.nome)}</td><td>${r.whats ? `<a href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(r.whats)}</a>` : '—'}</td><td class="hm">${n ? `${pad(n.getDate())}/${pad(n.getMonth()+1)}` : '—'}</td><td class="hm"><div class="tags">${lista(r.mins).map(x => `<span class="tag az">${esc(x)}</span>`).join('')}</div></td><td>${tagStatus(r.status)}</td></tr>`; }).join('')
+  $('mLista').innerHTML = l.length ? l.map(r => { const n = toDate(r.nasc); return `<tr data-ed="membros:${r._aba}:${r._linha}"><td class="nm"><i class="av2 so-cel">${esc(iniciais(r.nome))}</i><span>${esc(r.nome)}</span>${r.whats ? `<a class="bz so-cel" href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(r.nome)}" onclick="event.stopPropagation()">${IC.zap}</a>` : ''}</td><td class="s2">${r.whats ? `<a href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(r.whats)}</a>` : '—'}</td><td class="hm">${n ? `${pad(n.getDate())}/${pad(n.getMonth()+1)}` : '—'}</td><td class="hm"><div class="tags">${lista(r.mins).map(x => `<span class="tag az">${esc(x)}</span>`).join('')}</div></td><td class="d2">${tagStatus(r.status)}</td></tr>`; }).join('')
     : `<tr><td colspan="5" class="vazio" style="text-align:center;padding:30px">Nenhum membro encontrado.</td></tr>`;
 }
 
@@ -791,7 +698,7 @@ function telaAniver(){
   const ini = new Date(st.y, st.m, 1), dias = new Date(st.y, st.m + 1, 0).getDate();
   const l = aniversariantes(ini, dias);
   app().innerHTML = cab('Aniversariantes', `${l.length} em ${MESES[st.m].toLowerCase()}`, mnav(`${MESES[st.m]} ${st.y}`)) + `
-  <section class="gcard">${l.length ? l.map(a => { const hj = a.d.getTime() === hoje.getTime(); return `<div class="li"><span class="dt" style="width:52px;text-align:center;border-radius:12px;padding:6px 0;line-height:1.1;background:${hj ? 'var(--pri)' : 'var(--pri-s)'};color:${hj ? '#fff' : 'var(--pri)'}"><b style="display:block;font-size:20px;font-weight:800">${pad(a.d.getDate())}</b><span style="font-size:11.5px;font-weight:800;text-transform:uppercase">${DIAS[a.d.getDay()].slice(0,3)}</span></span><div class="tx"><b>${esc(a.r.nome)}</b><small>${hj ? '<strong style="color:var(--pri)">Hoje · </strong>' : ''}${a.idade ? `${a.idade} anos` : 'Idade não informada'}${a.r.mins ? ' · ' + esc(a.r.mins) : ''}</small></div>${lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns')}</div>`; }).join('')
+  <section class="gcard">${l.length ? l.map(a => { const hj = a.d.getTime() === hoje.getTime(); return `<div class="li"><span class="dt${hj ? ' on' : ''}"><b>${pad(a.d.getDate())}</b>${DIAS[a.d.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${hj ? '<strong style="color:var(--pri)">Hoje · </strong>' : ''}${a.idade ? `${a.idade} anos` : 'Idade não informada'}${a.r.mins ? ' · ' + esc(a.r.mins) : ''}</small></div>${lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns')}</div>`; }).join('')
     : '<p class="vazio">Nenhum aniversariante neste mês. Confira se a data de nascimento está preenchida na Membresia.</p>'}</section>`;
 }
 
@@ -811,14 +718,14 @@ function telaAmigos(){
     ${SIT_AMIGO.map(s => `<button data-sit="${s}" aria-pressed="${st.amSit === s}"><b>${cnt(s)}</b><span>${{ 'Novo': 'Aguardando contato', 'Contatado': 'Já contatados', 'Voltou': 'Voltaram', 'Virou membro': 'Viraram membros' }[s]}</span></button>`).join('')}
   </div>
   <div class="g2 g21">
-    <div class="vis">${l.length ? l.map(r => { const s = sitAmigo(r); return `<article class="gcard vc"><span class="av2" style="width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--pri-s);color:var(--pri)">${esc(iniciais(r.nome))}</span>
-      <div><h3>${esc(r.nome)}</h3><p class="meta">Visitou em ${fmtD(toDate(r.data)) || '—'}${r.whats ? ' · ' + esc(r.whats) : ''}${r.como ? ' · conheceu por ' + esc(r.como) : ''}${fold(r.igreja) === 'sim' ? ` · frequenta ${esc(r.qual || 'outra igreja')}` : ''}${r.resp ? ' · contato: ' + esc(r.resp) : ''}</p>
+    <div class="vis">${l.length ? l.map(r => { const s = sitAmigo(r); return `<article class="gcard vc"><span class="av2">${esc(iniciais(r.nome))}</span>
+      <div><h3>${esc(r.nome)}</h3><p class="meta">Visitou em ${fmtD(toDate(r.data)) || '—'}${r.whats ? ' · ' + esc(r.whats).replace(/-/g, '\u2011').replace(/ /g, '\u00a0') : ''}${r.como ? ' · conheceu por ' + esc(r.como) : ''}${fold(r.igreja) === 'sim' ? ` · frequenta ${esc(r.qual || 'outra igreja')}` : ''}${r.resp ? ' · contato: ' + esc(r.resp) : ''}</p>
       <div class="tags">${lista(r.necs).map(n => `<span class="tag">${esc(n)}</span>`).join('')}</div>${r.obs ? `<p class="note" style="margin-top:8px">${esc(r.obs)}</p>` : ''}</div>
       <div class="acs"><select data-sitsel="${esc(r._aba)}:${r._linha}" aria-label="Acompanhamento de ${esc(r.nome)}">${SIT_AMIGO.map(x => `<option${x === s ? ' selected' : ''}>${x}</option>`).join('')}</select>
       ${lnk(zap(r.whats, msgBoasVindas(r.nome)), 'WhatsApp')}${s !== 'Virou membro' ? `<button class="bl" data-membro="${esc(r._aba)}:${r._linha}">Tornar membro</button>` : ''}<button class="bl" data-ed="amigos:${esc(r._aba)}:${r._linha}">Editar</button></div></article>`; }).join('')
       : `<div class="gcard vazio">Nenhum visitante ${st.amSit ? 'nessa etapa ' : ''}neste período.</div>`}</div>
     <div class="vis">
-      <section class="gcard"><h2>Como conheceram a igreja</h2>${comoL.length ? `<div class="barras">${comoL.map(([c, n]) => `<div class="barra" style="--w:${n / maxC * 100}%;--c:#2a5bd7"><span>${esc(c)}</span><b>${n}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Sem dados no período.</p>'}</section>
+      <section class="gcard"><h2>Como conheceram a igreja</h2>${comoL.length ? `<div class="barras">${comoL.map(([c, n]) => `<div class="barra" style="--w:${n / maxC * 100}%;--c:var(--pri)"><span>${esc(c)}</span><b>${n}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Sem dados no período.</p>'}</section>
       <section class="gcard"><h2>Cartão pelo celular</h2><p class="note">${temForm ? 'As respostas do Formulário Google já aparecem aqui junto com os cartões digitados.' : 'Dá para trocar o cartão de papel por um Formulário Google com as mesmas perguntas, ligado a esta planilha. As respostas aparecem aqui sozinhas. Veja como em Configurar.'}</p></section>
     </div>
   </div>`;
@@ -831,9 +738,9 @@ function telaOracao(){
   const grupo = a => ({ p: ped.filter(r => (r.area || 'Outros') === a), v: am.filter(r => lista(r.necs).some(n => fold(n) === fold(a))) });
   const lst = (st.orArea ? [st.orArea] : [...areas, 'Outros']).map(a => [a, grupo(a)]).filter(([, g]) => g.p.length || g.v.length);
   app().innerHTML = cab('Pedidos de oração', 'Agrupados pelas áreas de necessidade do cartão', `<button class="btn pri" data-novo="oracao">${IC.mais}Novo pedido</button>`) + avisoAbas() + `
-  <div class="row" role="group" aria-label="Área">${['', ...areas].map(a => `<button class="chip" data-ar="${esc(a)}" aria-pressed="${st.orArea === a}">${esc(a || 'Todas')}</button>`).join('')}</div>
+  <div class="row chips" role="group" aria-label="Área">${['', ...areas].map(a => `<button class="chip" data-ar="${esc(a)}" aria-pressed="${st.orArea === a}">${esc(a || 'Todas')}</button>`).join('')}</div>
   <div class="g2">${lst.length ? lst.map(([a, g]) => `<section class="gcard"><h2>${esc(a)}<span class="n">${g.p.filter(r => fold(r.sit) !== 'respondido').length} orando · ${g.v.length} do cartão</span></h2>
-    ${g.p.sort((x, y) => (toDate(y.data) || 0) - (toDate(x.data) || 0)).map(r => { const resp = fold(r.sit) === 'respondido'; return `<div class="li"><div class="tx"><b style="white-space:normal">${esc(r.pedido)}</b><small>${esc(r.nome || 'Anônimo')} · ${fmtD(toDate(r.data)) || ''}</small></div>${resp ? '<span class="tag ok">Respondido 🙌</span>' : `<button class="bl" data-resp="${esc(r._aba)}:${r._linha}">Respondido</button>`}<button class="bl" data-ed="oracao:${esc(r._aba)}:${r._linha}" aria-label="Editar">Editar</button></div>`; }).join('')}
+    ${g.p.sort((x, y) => (toDate(y.data) || 0) - (toDate(x.data) || 0)).map(r => { const resp = fold(r.sit) === 'respondido'; return `<div class="li"><div class="tx"><b style="white-space:normal">${esc(r.pedido)}</b><small>${esc(r.nome || 'Anônimo')} · ${fmtD(toDate(r.data)) || ''}${ligado('servo_oracao') && /^sim/i.test(r.lib) ? ` · visível aos servos (${/com o nome/i.test(r.lib) ? 'com' : 'sem'} nome)` : ''}</small></div>${resp ? '<span class="tag ok">Respondido 🙌</span>' : `<button class="bl" data-resp="${esc(r._aba)}:${r._linha}">Respondido</button>`}<button class="bl" data-ed="oracao:${esc(r._aba)}:${r._linha}" aria-label="Editar">Editar</button></div>`; }).join('')}
     ${g.v.map(r => `<div class="li"><div class="tx"><b>${esc(r.nome)}</b><small>Do cartão de visitante · ${fmtD(toDate(r.data)) || ''}</small></div>${lnk(zap(r.whats, `Olá, ${primeiro(r.nome)}! Aqui é da ${cfg('IGREJA') || 'igreja'}. Estamos orando por você. Tem algum pedido especial que gostaria de compartilhar?`), 'WhatsApp')}</div>`).join('')}
   </section>`).join('') : '<div class="gcard vazio">Nenhum pedido nessa área.</div>'}</div>`;
 }
@@ -852,26 +759,26 @@ function telaFinAno(){
   const bar = (g, c) => `<div class="barra" style="--w:${g.v / mxT * 100}%;--c:${c}"><span>${esc(g.nome)}<small class="note"> · ${esc(g.cat || '')}</small></span><b>${brl(g.v)} <small class="note">${pc(g.p)}</small></b><i></i></div>`;
   const dz = m => m.ent.filter(r => grp(r) === 'Dízimos').reduce((s, r) => s + toNum(r.valor), 0), of = m => m.ent.filter(r => grp(r) !== 'Dízimos').reduce((s, r) => s + toNum(r.valor), 0);
   const ultM = com.length ? MESES[com[com.length - 1].m].toLowerCase() : '';
-  app().innerHTML = cab('Relatório financeiro', `Resumo de ${y}${com.length ? ` · ${com.length} ${com.length > 1 ? 'meses' : 'mês'} com lançamentos` : ''}`, `${segFin()}<div class="mnv noprint" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div><button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button><button class="btn noprint" data-bloq>Bloquear</button>`) + avisoAbas() + `
+  app().innerHTML = cab('Relatório financeiro', `Resumo de ${y}${com.length ? ` · ${com.length} ${com.length > 1 ? 'meses' : 'mês'} com lançamentos` : ''}`, `${segFin()}<div class="mnv noprint" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>${ligado('importar_imwplus') ? `<button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button>` : ''}<button class="btn noprint" id="fPrint">${IC.print}Imprimir</button>${FIN_PIN_HASH ? `<button class="btn noprint" data-bloq>Bloquear</button>` : ''}`) + avisoAbas() + `
   <div class="kpis">
     <div class="kpi"><span>Entradas no ano</span><b>${brl(E)}</b><small>${com.length ? `janeiro a ${ultM}` : 'nenhum lançamento'}</small></div>
     <div class="kpi"><span>Saídas no ano</span><b>${brl(S)}</b><small>${sai.length} lançamentos</small></div>
     <div class="kpi"><span>Saldo do ano</span><b class="${E - S < 0 ? 'dn' : ''}">${brl(E - S)}</b><small>entradas menos saídas</small></div>
     <div class="kpi"><span>Média mensal</span><b>${brl(com.length ? E / com.length : 0)}</b><small>de entradas · saídas ${brl(com.length ? S / com.length : 0)}</small></div>
   </div>
-  <section class="gcard"><h2>Entradas e saídas em ${y}</h2><div class="lg"><span><i style="--c:#2a5bd7"></i>Entradas</span><span><i style="--c:#e07b39"></i>Saídas</span></div><div class="chart" id="fChart">${grafico(meses)}<div class="tip" id="fTip"></div></div><p class="note" style="margin:6px 0 0">Toque num mês para ver o detalhe.</p></section>
-  <section class="gcard"><h2>De onde vêm as entradas<span class="n">${brl(E)}</span></h2>${comp.length ? `<div class="barras">${comp.map(c => `<div class="barra" style="--w:${c.p}%;--c:#2a5bd7"><span>${c.k}</span><b>${brl(c.v)} <small class="note">${pc(c.p)}</small></b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste ano.</p>'}</section>
+  <section class="gcard"><h2>Entradas e saídas em ${y}</h2><div class="lg"><span><i style="--c:var(--pri)"></i>Entradas</span><span><i style="--c:var(--serie2)"></i>Saídas</span></div><div class="chart" id="fChart">${grafico(meses)}<div class="tip" id="fTip"></div></div><p class="note" style="margin:6px 0 0">Toque num mês para ver o detalhe.</p></section>
+  <section class="gcard"><h2>De onde vêm as entradas<span class="n">${brl(E)}</span></h2>${comp.length ? `<div class="barras">${comp.map(c => `<div class="barra" style="--w:${c.p}%;--c:var(--pri)"><span>${c.k}</span><b>${brl(c.v)} <small class="note">${pc(c.p)}</small></b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste ano.</p>'}</section>
   <div class="g2">
-    <section class="gcard"><h2>Principais entradas</h2>${te.length ? `<div class="barras">${te.map(g => bar(g, '#2a5bd7')).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste ano.</p>'}</section>
-    <section class="gcard"><h2>Principais gastos</h2>${ts.length ? `<div class="barras">${ts.map(g => bar(g, '#e07b39')).join('')}</div>` : '<p class="vazio">Nenhuma saída neste ano.</p>'}</section>
+    <section class="gcard"><h2>Principais entradas</h2>${te.length ? `<div class="barras">${te.map(g => bar(g, 'var(--pri)')).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste ano.</p>'}</section>
+    <section class="gcard"><h2>Principais gastos</h2>${ts.length ? `<div class="barras">${ts.map(g => bar(g, 'var(--serie2)')).join('')}</div>` : '<p class="vazio">Nenhuma saída neste ano.</p>'}</section>
   </div>
-  ${secaoDizimistas(y)}
-  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Mês</th><th class="num">Dízimos</th><th class="num hm">Ofertas e outras</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo</th></tr></thead><tbody>
+  ${ligado('importar_imwplus') ? secaoDizimistas(y) : ''}
+  <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Mês</th><th class="num">Dízimos</th><th class="num hm">Ofertas e outras</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo</th></tr></thead><tbody>
     ${meses.map(x => x.l.length ? `<tr data-fm="${x.m}" style="cursor:pointer"><td class="nm">${MESES[x.m]}</td><td class="num">${brl(dz(x))}</td><td class="num hm">${brl(of(x))}</td><td class="num">${brl(x.e)}</td><td class="num">${brl(x.s)}</td><td class="num ${x.saldo < 0 ? 'dn' : 'up'}">${brl(x.saldo)}</td></tr>` : `<tr><td class="nm">${MESES[x.m]}</td><td colspan="5" class="note">sem lançamentos</td></tr>`).join('')}
     <tr style="font-weight:800"><td>Total</td><td class="num">${brl(meses.reduce((s, x) => s + dz(x), 0))}</td><td class="num hm">${brl(meses.reduce((s, x) => s + of(x), 0))}</td><td class="num">${brl(E)}</td><td class="num">${brl(S)}</td><td class="num ${E - S < 0 ? 'dn' : 'up'}">${brl(E - S)}</td></tr>
   </tbody></table></div></section>`;
   $('fPrint').onclick = () => print();
-  $('fImp').onclick = abrirImport;
+  if ($('fImp')) $('fImp').onclick = abrirImport;
   const ch = $('fChart'), tip = $('fTip');
   ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = meses[+g.dataset.i], b = ch.getBoundingClientRect();
     tip.innerHTML = `<b>${MESES[s.m]} ${y}</b><br>Entradas: ${brl(s.e)}<br>Saídas: ${brl(s.s)}<br>Saldo: ${brl(s.saldo)}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 90), b.width - 90) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
@@ -891,7 +798,7 @@ function secaoDizimistas(y){
   const corte = Math.max(1, Math.ceil(N * .8)), ass = lista.filter(g => g.ms.size >= corte);
   const porMes = meses.map(m => new Set(l.filter(r => toDate(r.data).getMonth() === m).map(r => fold(r.pessoa))).size);
   const semNome = MESES.map((_, i) => i).filter(i => !meses.includes(i) && finMes(y, i).ent.some(r => fold(r.cat).startsWith('dizim')));
-  const pontos = g => meses.map(m => `<i title="${MESES[m]}" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${g.ms.has(m) ? '#2a5bd7' : 'var(--pill)'}"></i>`).join('');
+  const pontos = g => meses.map(m => `<i title="${MESES[m]}" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px;background:${g.ms.has(m) ? 'var(--pri)' : 'var(--pill)'}"></i>`).join('');
   const linha = g => `<tr><td class="nm">${esc(g.nome)}</td><td>${pontos(g)}</td><td class="num">${g.ms.size}/${N}</td><td class="num hm">${brl(g.v)}</td></tr>`;
   return `<section class="gcard"><h2>Dizimistas<span class="n">${N} ${N > 1 ? 'meses' : 'mês'} com nomes</span></h2>
     <div class="kpis" style="margin:4px 0 14px">
@@ -910,12 +817,9 @@ function secaoDizimistas(y){
 /* ---------- PINs DA ESCALA ----------
    Cada servo cria o próprio PIN no primeiro acesso ao site da escala. Quem grava é o Apps Script da igreja,
    na aba "PINs da escala" desta planilha (só o hash, nunca o PIN). Aqui a liderança vê quem já criou e zera quem esqueceu. */
-const PUB = () => `https://sheets.googleapis.com/v4/spreadsheets/${typeof PLANILHA_ID !== 'undefined' ? PLANILHA_ID : ''}`;
 async function lerPessoasPub(){
   if (DEMO) return [['Nome'], ['Ana Paula'], ['Bruno'], ['Carla'], ['Diego'], ['Fábio']];
-  /* A planilha da escala é pública: lê do mesmo jeito que o site (sem depender da conta logada ter acesso a ela). */
-  if (typeof lerAba === 'function'){ try { return (await lerAba('Pessoas')).map(r => [r[0] || '']); } catch (e) {} }
-  const j = await gf(`${PUB()}/values/${rng('Pessoas', 'A1:A')}`); return j.values || [];
+  return (await lerAba('Pessoas')).map(r => [r[0] || '']); // planilha pública: lê do mesmo jeito que o site
 }
 async function telaAcesso(){
   app().innerHTML = cab('PINs da escala') + `<div class="carreg">Lendo a lista de pessoas da escala…</div>`;
@@ -923,11 +827,11 @@ async function telaAcesso(){
   const nomes = pub.slice(1).map(r => String(r[0] || '').trim()).filter(Boolean);
   const pins = new Map((db.abas.pins || []).filter(r => r.hash).map(r => [fold(r.nome), r]));
   const n = nomes.filter(x => pins.has(fold(x))).length;
-  const urlOk = typeof PIN_URL !== 'undefined' && PIN_URL;
+  const urlOk = PIN_URL || DEMO;
   app().innerHTML = cab('PINs da escala', `${n} de ${nomes.length} pessoas já criaram o PIN`) + (urlOk ? '' : `<div class="aviso">O PIN ainda não está ligado no site. Falta publicar o Apps Script da igreja e colocar o endereço dele no site.</div>`) + `
   <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa escolhe o nome e cria um PIN de 4 números. Depois o celular lembra. Se alguém esquecer o PIN ou escolher o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.
   Para incluir alguém, adicione o nome na aba <b>Pessoas</b> da planilha da escala.</p></section>
-  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
+  <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
     ${nomes.map(x => { const r = pins.get(fold(x)); return `<tr><td class="nm">${esc(x)}</td><td>${r ? `<span class="tag ok">criado${toDate(r.criado) ? ' em ' + fmtD(toDate(r.criado)) : ''}</span>` : '<span class="tag cz">ainda não criou</span>'}</td><td style="text-align:right">${r ? `<button class="bl" data-zerar="${esc(r._aba)}:${r._linha}">Zerar</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div></section>`;
   app().querySelectorAll('[data-zerar]').forEach(b => b.onclick = async () => {
@@ -947,24 +851,24 @@ function telaFin(){
   const ce = porCat(f.ent), cs = porCat(f.sai), mx = Math.max(1, ...ce.map(c => c[1]), ...cs.map(c => c[1]));
   const dif = (v, ant, inv) => { if (!ant) return ''; const p = (v - ant) / Math.abs(ant) * 100; const bom = inv ? p <= 0 : p >= 0; return `<span class="${bom ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(0)}%</span> vs ${MESES[pm].toLowerCase()}`; };
   const linhas = f.l.slice().sort((x, z) => (toDate(x.data) || 0) - (toDate(z.data) || 0));
-  app().innerHTML = cab('Relatório financeiro', `${MESES[m]} de ${y}`, `${segFin()}${mnav(`${MESES[m]} ${y}`)}<button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button><button class="btn noprint" data-novo="saida">${IC.mais}Saída</button><button class="btn pri noprint" data-novo="entrada">${IC.mais}Entrada</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button><button class="btn noprint" data-bloq>Bloquear</button>`) + avisoAbas() + `
+  app().innerHTML = cab('Relatório financeiro', `${MESES[m]} de ${y}`, `${segFin()}${mnav(`${MESES[m]} ${y}`)}${ligado('importar_imwplus') ? `<button class="btn noprint" id="fImp">${IC.planilha}Importar PDF</button>` : ''}<button class="btn noprint" data-novo="saida">${IC.mais}Saída</button><button class="btn pri noprint" data-novo="entrada">${IC.mais}Entrada</button><button class="btn noprint" id="fPrint">${IC.print}Imprimir</button>${FIN_PIN_HASH ? `<button class="btn noprint" data-bloq>Bloquear</button>` : ''}`) + avisoAbas() + `
   <div class="kpis">
     <div class="kpi"><span>Entradas</span><b>${brl(f.e)}</b><small>${dif(f.e, a.e) || `${f.ent.length} lançamentos`}</small></div>
     <div class="kpi"><span>Saídas</span><b>${brl(f.s)}</b><small>${dif(f.s, a.s, true) || `${f.sai.length} lançamentos`}</small></div>
     <div class="kpi"><span>Saldo do mês</span><b class="${f.saldo < 0 ? 'dn' : ''}">${brl(f.saldo)}</b><small>${MESES[pm]}: ${brl(a.saldo)}</small></div>
     <div class="kpi"><span>Acumulado em ${y}</span><b class="${anoAc < 0 ? 'dn' : ''}">${brl(anoAc)}</b><small>de janeiro a ${MESES[m].toLowerCase()}</small></div>
   </div>
-  <section class="gcard"><h2>Últimos 12 meses</h2><div class="lg"><span><i style="--c:#2a5bd7"></i>Entradas</span><span><i style="--c:#e07b39"></i>Saídas</span></div><div class="chart" id="fChart">${grafico(serie)}<div class="tip" id="fTip"></div></div></section>
+  <section class="gcard"><h2>Últimos 12 meses</h2><div class="lg"><span><i style="--c:var(--pri)"></i>Entradas</span><span><i style="--c:var(--serie2)"></i>Saídas</span></div><div class="chart" id="fChart">${grafico(serie)}<div class="tip" id="fTip"></div></div></section>
   <div class="g2">
-    <section class="gcard"><h2>Entradas por categoria<span class="n">${brl(f.e)}</span></h2>${ce.length ? `<div class="barras">${ce.map(([c, v]) => `<div class="barra" style="--w:${v / mx * 100}%;--c:#2a5bd7"><span>${esc(c)}</span><b>${brl(v)}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste mês.</p>'}</section>
-    <section class="gcard"><h2>Saídas por categoria<span class="n">${brl(f.s)}</span></h2>${cs.length ? `<div class="barras">${cs.map(([c, v]) => `<div class="barra" style="--w:${v / mx * 100}%;--c:#e07b39"><span>${esc(c)}</span><b>${brl(v)}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma saída neste mês.</p>'}</section>
+    <section class="gcard"><h2>Entradas por categoria<span class="n">${brl(f.e)}</span></h2>${ce.length ? `<div class="barras">${ce.map(([c, v]) => `<div class="barra" style="--w:${v / mx * 100}%;--c:var(--pri)"><span>${esc(c)}</span><b>${brl(v)}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma entrada neste mês.</p>'}</section>
+    <section class="gcard"><h2>Saídas por categoria<span class="n">${brl(f.s)}</span></h2>${cs.length ? `<div class="barras">${cs.map(([c, v]) => `<div class="barra" style="--w:${v / mx * 100}%;--c:var(--serie2)"><span>${esc(c)}</span><b>${brl(v)}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Nenhuma saída neste mês.</p>'}</section>
   </div>
-  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Descrição</th><th class="hm">Categoria</th><th class="hm">Forma</th><th class="num">Valor</th></tr></thead><tbody>
+  <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Descrição</th><th class="hm">Categoria</th><th class="hm">Forma</th><th class="num">Valor</th></tr></thead><tbody>
     ${linhas.length ? linhas.map(r => { const s = /^s/i.test(fold(r.tipo)), tr = /^t/i.test(fold(r.tipo)); return `<tr data-ed="fin:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data)).slice(0,5)}</td><td class="nm">${esc(r.desc || r.cat)}</td><td class="hm">${esc(r.cat)}</td><td class="hm">${esc(r.forma || (r.conta ? 'Conta ' + r.conta : ''))}</td><td class="num ${tr ? '' : s ? 'dn' : 'up'}">${tr ? '⇄' : s ? '−' : '+'} ${brl(toNum(r.valor))}</td></tr>`; }).join('')
     : `<tr><td colspan="5" class="vazio" style="text-align:center;padding:30px">Nenhum lançamento em ${MESES[m].toLowerCase()}.</td></tr>`}
   </tbody></table></div></section>`;
   $('fPrint').onclick = () => print();
-  $('fImp').onclick = abrirImport;
+  if ($('fImp')) $('fImp').onclick = abrirImport;
   const ch = $('fChart'), tip = $('fTip');
   ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = serie[+g.dataset.i], b = ch.getBoundingClientRect();
     tip.innerHTML = `<b>${MESES[s.m]} ${s.y}</b><br>Entradas: ${brl(s.e)}<br>Saídas: ${brl(s.s)}<br>Saldo: ${brl(s.saldo)}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 90), b.width - 90) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
@@ -972,26 +876,26 @@ function telaFin(){
   ch.onclick = e => { const g = e.target.closest('[data-i]'); if (g){ const s = serie[+g.dataset.i]; st.y = s.y; st.m = s.m; render(); } };
 }
 function grafico(serie){
-  const W = 760, H = 240, L = 52, B = 26, T = 8, pw = (W - L) / serie.length, bw = Math.min(16, pw / 2 - 4);
+  const W = innerWidth < 700 ? 360 : 760, H = 240, L = 52, B = 26, T = 8, pw = (W - L) / serie.length, bw = Math.min(16, pw / 2 - 4);
   const mx = Math.max(1, ...serie.map(s => Math.max(s.e, s.s)));
   const passo = [100, 200, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000].find(p => mx / p <= 4) || Math.ceil(mx / 4);
   const topo = Math.ceil(mx / passo) * passo, yv = v => T + (H - B - T) * (1 - v / topo);
   const bar = (x, v, c) => { if (v <= 0) return ''; const y0 = yv(v), h = H - B - y0, r = Math.min(4, h); return `<path d="M${x},${H - B} V${y0 + r} q0,-${r} ${r},-${r} h${bw - 2*r} q${r},0 ${r},${r} V${H - B} Z" fill="${c}"/>`; };
   let g = '';
-  for (let v = 0; v <= topo; v += passo) g += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="#eee5dc"/><text x="${L - 8}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="#6b6f80">${v >= 1000 ? (v/1000).toLocaleString('pt-BR') + ' mil' : v}</text>`;
+  for (let v = 0; v <= topo; v += passo) g += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${v >= 1000 ? (v/1000).toLocaleString('pt-BR') + ' mil' : v}</text>`;
   serie.forEach((s, i) => { const cx = L + pw * i + pw / 2, sel = st.finModo !== 'ano' && s.y === st.y && s.m === st.m;
-    g += `<g data-i="${i}" style="cursor:pointer"><rect x="${L + pw * i}" y="${T}" width="${pw}" height="${H - T}" fill="${sel ? '#e8ecf6' : 'transparent'}" rx="8"/>${bar(cx - bw - 1, s.e, '#2a5bd7')}${bar(cx + 1, s.s, '#e07b39')}<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="${sel ? 800 : 600}" fill="${sel ? '#1a2238' : '#6b6f80'}">${MESES[s.m].slice(0,3)}</text></g>`; });
+    g += `<g data-i="${i}" style="cursor:pointer"><rect x="${L + pw * i}" y="${T}" width="${pw}" height="${H - T}" fill="${sel ? 'var(--pri-s)' : 'transparent'}" rx="8"/>${bar(cx - bw - 1, s.e, 'var(--pri)')}${bar(cx + 1, s.s, 'var(--serie2)')}<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="${sel ? 800 : 600}" fill="${sel ? 'var(--ink)' : 'var(--mute)'}">${MESES[s.m].slice(0,3)}</text></g>`; });
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 12 meses">${g}</svg>`;
 }
 
 /* ---------- FREQUÊNCIA, TRILHA DO RECOMEÇO, NÚCLEO DE CUIDADO ---------- */
-const grupoCulto = r => { const f = fold(r.culto), d = toDate(r.data); if (f.includes('quarta') || d?.getDay() === 3) return 'Quarta'; if (f.includes('domingo') || f.includes('celebra') || f.includes('ceia') || d?.getDay() === 0) return 'Domingo'; return 'Outros'; };
+const grupoCulto = r => { const f = fold(r.culto), d = toDate(r.data); if (f.includes(fold(DIA_MEIO)) || (d && d.getDay() === MEIO)) return DIA_MEIO; if (f.includes('domingo') || f.includes('celebra') || f.includes('ceia') || d?.getDay() === 0) return 'Domingo'; return 'Outros'; };
 const media = a => a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : 0;
 
 function formFreq(r){
   const d = hoje.getDay();
-  formulario({ titulo: r ? 'Editar registro' : 'Registrar culto', valores: r || { data: fmtD(hoje), culto: d === 3 ? 'Quarta' : 'Domingo - Celebração' },
-    campos: [ { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'culto', l: 'Culto', list: ['Domingo - Celebração', 'Quarta', 'Ceia', 'Evento especial'], meia: 1 },
+  formulario({ titulo: r ? 'Editar registro' : 'Registrar culto', valores: r || { data: fmtD(hoje), culto: d === MEIO ? DIA_MEIO : 'Domingo - Celebração' },
+    campos: [ { k: 'data', l: 'Data', t: 'date', req: 1, meia: 1 }, { k: 'culto', l: 'Culto', list: ['Domingo - Celebração', DIA_MEIO, 'Ceia', 'Evento especial'], meia: 1 },
       { k: 'adu', l: 'Adultos', t: 'num', meia: 1 }, { k: 'cri', l: 'Crianças / adolescentes', t: 'num', meia: 1 },
       { k: 'beb', l: 'Bebês', t: 'num', meia: 1 }, { k: 'vis', l: 'Visitantes', t: 'num', meia: 1 },
       { k: 'pres', l: 'Total (se vazio, soma adultos + crianças + bebês)', t: 'num' }, { k: 'obs', l: 'Observações', t: 'area' } ],
@@ -1001,51 +905,48 @@ function formFreq(r){
 }
 function telaFreq(){
   const y = st.y, l = (db.abas.freq || []).filter(r => toDate(r.data)?.getFullYear() === y).sort((a, b) => toDate(b.data) - toDate(a.data));
-  const dom = l.filter(r => grupoCulto(r) === 'Domingo'), qua = l.filter(r => grupoCulto(r) === 'Quarta');
+  const dom = l.filter(r => grupoCulto(r) === 'Domingo'), qua = l.filter(r => grupoCulto(r) === DIA_MEIO);
   const ult = l[0], totVis = l.reduce((s, r) => s + toNum(r.vis), 0);
   const serie = MESES.map((_, m) => { const lm = l.filter(r => toDate(r.data).getMonth() === m);
-    return { m, d: media(lm.filter(r => grupoCulto(r) === 'Domingo').map(r => toNum(r.pres))), q: media(lm.filter(r => grupoCulto(r) === 'Quarta').map(r => toNum(r.pres))), v: lm.reduce((s, r) => s + toNum(r.vis), 0), n: lm.length }; });
+    return { m, d: media(lm.filter(r => grupoCulto(r) === 'Domingo').map(r => toNum(r.pres))), q: media(lm.filter(r => grupoCulto(r) === DIA_MEIO).map(r => toNum(r.pres))), v: lm.reduce((s, r) => s + toNum(r.vis), 0), n: lm.length }; });
   app().innerHTML = cab('Frequência dos cultos', `${l.length} cultos registrados em ${y}`, `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div><button class="btn pri" data-novo="freq">${IC.mais}Registrar culto</button>`) + avisoAbas() + `
   <div class="kpis">
     <div class="kpi"><span>Média aos domingos</span><b>${media(dom.map(r => toNum(r.pres)))}</b><small>${dom.length} cultos</small></div>
-    <div class="kpi"><span>Média às quartas</span><b>${media(qua.map(r => toNum(r.pres)))}</b><small>${qua.length} cultos</small></div>
+    <div class="kpi"><span>${esc(MEIO_NOME)}: média</span><b>${media(qua.map(r => toNum(r.pres)))}</b><small>${qua.length} cultos</small></div>
     <div class="kpi"><span>Visitantes no ano</span><b>${totVis}</b><small>contados nos cultos</small></div>
     <div class="kpi"><span>Último culto</span><b>${ult ? toNum(ult.pres) : '—'}</b><small>${ult ? `${fmtD(toDate(ult.data)).slice(0,5)} · ${esc(ult.culto || grupoCulto(ult))}` : 'nenhum registro'}</small></div>
   </div>
-  <section class="gcard"><h2>Média de presentes por mês</h2><div class="lg"><span><i style="--c:#2a5bd7"></i>Domingo</span><span><i style="--c:#e07b39"></i>Quarta</span></div><div class="chart" id="frChart">${graficoFreq(serie)}<div class="tip" id="frTip"></div></div></section>
-  <section class="gcard" style="padding:6px 8px"><div class="scroll"><table class="tb"><thead><tr><th>Data</th><th>Culto</th><th class="num">Presentes</th><th class="num hm">Adultos</th><th class="num hm">Crianças</th><th class="num hm">Bebês</th><th class="num">Visitantes</th><th class="hm">Observações</th></tr></thead><tbody>
-    ${l.length ? l.map(r => `<tr data-ed="freq:${esc(r._aba)}:${r._linha}"><td>${fmtD(toDate(r.data))}</td><td class="nm">${esc(r.culto || grupoCulto(r))}</td><td class="num">${toNum(r.pres)}</td>${['adu','cri','beb'].map(c => `<td class="num hm">${r[c] === '' || r[c] == null ? '—' : toNum(r[c])}</td>`).join('')}<td class="num">${r.vis === '' || r.vis == null ? '—' : toNum(r.vis)}</td><td class="hm">${esc(r.obs)}</td></tr>`).join('')
+  <section class="gcard"><h2>Média de presentes por mês</h2><div class="lg"><span><i style="--c:var(--pri)"></i>Domingo</span><span><i style="--c:var(--serie2)"></i>${DIA_MEIO}</span></div><div class="chart" id="frChart">${graficoFreq(serie)}<div class="tip" id="frTip"></div></div></section>
+  <section class="gcard tabela"><div class="scroll"><table class="tb tl tf"><thead><tr><th>Data</th><th>Culto</th><th class="num">Presentes</th><th class="num hm">Adultos</th><th class="num hm">Crianças</th><th class="num hm">Bebês</th><th class="num so-pc">Visitantes</th><th class="hm">Observações</th></tr></thead><tbody>
+    ${l.length ? l.map(r => `<tr data-ed="freq:${esc(r._aba)}:${r._linha}"><td class="s2">${fmtD(toDate(r.data))}</td><td class="nm"><span>${esc(r.culto || grupoCulto(r))}</span></td><td class="num d2">${toNum(r.pres)}</td>${['adu','cri','beb'].map(c => `<td class="num hm">${r[c] === '' || r[c] == null ? '—' : toNum(r[c])}</td>`).join('')}<td class="num so-pc">${r.vis === '' || r.vis == null ? '—' : toNum(r.vis)}</td><td class="hm">${esc(r.obs)}</td></tr>`).join('')
     : `<tr><td colspan="8" class="vazio" style="text-align:center;padding:30px">Nenhum culto registrado em ${y}. Toque em “Registrar culto” depois de cada culto.</td></tr>`}
   </tbody></table></div></section>`;
   const ch = $('frChart'), tip = $('frTip');
   ch.onpointermove = e => { const g = e.target.closest('[data-i]'); if (!g){ tip.classList.remove('on'); return; } const s = serie[+g.dataset.i], b = ch.getBoundingClientRect();
-    tip.innerHTML = `<b>${MESES[s.m]} ${y}</b><br>Domingo: ${s.d || '—'}<br>Quarta: ${s.q || '—'}<br>Visitantes: ${s.v}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 80), b.width - 80) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
+    tip.innerHTML = `<b>${MESES[s.m]} ${y}</b><br>Domingo: ${s.d || '—'}<br>${DIA_MEIO}: ${s.q || '—'}<br>Visitantes: ${s.v}`; tip.style.left = Math.min(Math.max(e.clientX - b.left, 80), b.width - 80) + 'px'; tip.style.top = (e.clientY - b.top - 12) + 'px'; tip.classList.add('on'); };
   ch.onpointerleave = () => tip.classList.remove('on');
 }
 function graficoFreq(serie){
-  const W = 760, H = 220, L = 40, B = 26, T = 8, pw = (W - L) / 12, bw = Math.min(16, pw / 2 - 4);
+  const W = innerWidth < 700 ? 360 : 760, H = 220, L = 40, B = 26, T = 8, pw = (W - L) / 12, bw = Math.min(16, pw / 2 - 4);
   const mx = Math.max(10, ...serie.map(s => Math.max(s.d, s.q)));
   const passo = [5, 10, 20, 25, 50, 100, 200, 250, 500].find(p => mx / p <= 4) || Math.ceil(mx / 4);
   const topo = Math.ceil(mx / passo) * passo, yv = v => T + (H - B - T) * (1 - v / topo);
   const bar = (x, v, c) => { if (v <= 0) return ''; const y0 = yv(v), h = H - B - y0, r = Math.min(4, h); return `<path d="M${x},${H - B} V${y0 + r} q0,-${r} ${r},-${r} h${bw - 2*r} q${r},0 ${r},${r} V${H - B} Z" fill="${c}"/>`; };
   let g = '';
-  for (let v = 0; v <= topo; v += passo) g += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="#eee5dc"/><text x="${L - 8}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="#6b6f80">${v}</text>`;
+  for (let v = 0; v <= topo; v += passo) g += `<line x1="${L}" x2="${W}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${yv(v) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${v}</text>`;
   serie.forEach((s, i) => { const cx = L + pw * i + pw / 2;
-    g += `<g data-i="${i}"><rect x="${L + pw * i}" y="${T}" width="${pw}" height="${H - T}" fill="transparent"/>${bar(cx - bw - 1, s.d, '#2a5bd7')}${bar(cx + 1, s.q, '#e07b39')}<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#6b6f80">${MESES[s.m].slice(0,3)}</text></g>`; });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Média de presentes por mês, domingos e quartas">${g}</svg>`;
+    g += `<g data-i="${i}"><rect x="${L + pw * i}" y="${T}" width="${pw}" height="${H - T}" fill="transparent"/>${bar(cx - bw - 1, s.d, 'var(--pri)')}${bar(cx + 1, s.q, 'var(--serie2)')}<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--mute)">${MESES[s.m].slice(0,3)}</text></g>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Média de presentes por mês, domingos e meio de semana">${g}</svg>`;
 }
 
 /* TRILHA DO RECOMEÇO */
-const FASES = ['Café de boas-vindas', 'Primeiros passos', 'Oficina da alma', '4ª fase (a definir)'];
+const TF = C.TRILHA_FASES?.length ? C.TRILHA_FASES : [{ nome: 'Boas-vindas' }, { nome: 'Primeiros passos' }, { nome: 'Discipulado' }];
+const FASES = TF.map(f => f.nome);
 const faseIdx = r => { const f = fold(r.fase); const i = FASES.findIndex(x => fold(x) === f || f.startsWith(fold(x).slice(0, 6))); return i < 0 ? 0 : i; };
 const sitTrilha = r => ['Convidado', 'Participando', 'Concluiu'].find(s => fold(s) === fold(r.sit)) || 'Convidado';
-const msgTrilha = (n, i) => `Olá, ${primeiro(n)}! Aqui é da ${cfg('IGREJA') || 'igreja'}. ` + [
-  'Queremos te convidar para o nosso Café de boas-vindas, um momento para você conhecer os pastores e a nossa família. Posso te passar a data?',
-  'Queremos te convidar para o Primeiros passos, nossas aulas de discipulado. Posso te passar as datas?',
-  'Queremos te convidar para a Oficina da alma, encontros de cuidado e restauração. Posso te passar as datas?',
-  `Queremos te convidar para a próxima etapa da Trilha do Recomeço. Posso te passar as datas?`][i];
+const msgTrilha = (n, i) => `Olá, ${primeiro(n)}! Aqui é da ${cfg('IGREJA') || 'igreja'}. ${TF[i]?.convite || `Queremos te convidar para a próxima etapa: ${FASES[i]}. Posso te passar as datas?`}`;
 function formTrilha(r, pre){
-  formulario({ titulo: r ? 'Editar participante' : 'Adicionar à Trilha do Recomeço', valores: r || pre || { fase: FASES[0], sit: 'Convidado', origem: 'Visitante', inicio: fmtD(hoje) },
+  formulario({ titulo: r ? 'Editar participante' : `Adicionar: ${TRILHA}`, valores: r || pre || { fase: FASES[0], sit: 'Convidado', origem: 'Visitante', inicio: fmtD(hoje) },
     campos: [ { k: 'nome', l: 'Nome', req: 1, list: [...nomesMembros(), ...(db.abas.amigos || []).map(a => String(a.nome))] }, { k: 'whats', l: 'WhatsApp', t: 'tel', meia: 1 }, { k: 'origem', l: 'Origem', t: 'select', o: ['Visitante', 'Membro'], meia: 1 },
       { k: 'fase', l: 'Fase', t: 'select', o: FASES, meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: ['Convidado', 'Participando', 'Concluiu'], meia: 1 },
       { k: 'inicio', l: 'Início', t: 'date', meia: 1 }, { k: 'resp', l: 'Responsável', list: nomesMembros(), meia: 1 }, { k: 'obs', l: 'Observações', t: 'area' } ],
@@ -1055,13 +956,13 @@ function telaTrilha(){
   const tr = db.abas.trilha || [];
   const naTrilha = new Set(tr.map(r => fold(r.nome)));
   const pend = (db.abas.amigos || []).filter(a => sitAmigo(a) !== 'Virou membro' && a.nome && !naTrilha.has(fold(a.nome)));
-  app().innerHTML = cab('Trilha do Recomeço', `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `<a class="btn" href="#programas">Página pública</a><button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`) + avisoAbas() + `
-  ${pend.length ? `<section class="gcard"><h2>${IC.coracao}Visitantes ainda não convidados para o café<span class="n">${pend.length}</span></h2>${pend.slice(0, 8).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.nome))}</span><div class="tx"><b>${esc(a.nome)}</b><small>Visitou em ${fmtD(toDate(a.data)) || '—'} · ${esc(sitAmigo(a))}</small></div>${lnk(zap(a.whats, msgTrilha(a.nome, 0)), 'Convite')}<button class="bl" data-conv="${esc(a._aba)}:${a._linha}">Marcar convidado</button></div>`).join('')}${pend.length > 8 ? `<p class="note" style="margin-top:8px">+ ${pend.length - 8} visitantes</p>` : ''}</section>` : ''}
+  app().innerHTML = cab(esc(TRILHA), `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `${ligado('programas') ? '<a class="btn" href="#programas">Página pública</a>' : ''}<button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`) + avisoAbas() + `
+  ${pend.length ? `<section class="gcard"><h2>${IC.coracao}Visitantes ainda não convidados: ${esc(FASES[0])}<span class="n">${pend.length}</span></h2>${pend.slice(0, 8).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.nome))}</span><div class="tx"><b>${esc(a.nome)}</b><small>Visitou em ${fmtD(toDate(a.data)) || '—'} · ${esc(sitAmigo(a))}</small></div>${lnk(zap(a.whats, msgTrilha(a.nome, 0)), 'Convite')}<button class="bl" data-conv="${esc(a._aba)}:${a._linha}">Marcar convidado</button></div>`).join('')}${pend.length > 8 ? `<p class="note" style="margin-top:8px">+ ${pend.length - 8} visitantes</p>` : ''}</section>` : ''}
   <div class="kanban">${FASES.map((f, i) => { const l = tr.filter(r => faseIdx(r) === i).sort((a, b) => ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(a)) - ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(b)));
     return `<section class="gcard kb"><h2><span class="fn">${i + 1}</span>${esc(f)}<span class="n">${l.length}</span></h2>${l.length ? l.map(r => { const s = sitTrilha(r);
       return `<article class="kc"><div class="row" style="justify-content:space-between;gap:6px"><b>${esc(r.nome)}</b><span class="tag ${{ Convidado: 'am', Participando: 'az', Concluiu: 'ok' }[s]}">${s}</span></div><small>${esc(r.origem || 'Visitante')}${r.resp ? ' · ' + esc(r.resp) : ''}</small>
       <div class="row" style="margin-top:8px;gap:6px">${s !== 'Participando' && s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Participando">Participando</button>` : ''}${s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Concluiu">Concluiu</button>` : (i < FASES.length - 1 ? `<button class="btn pri" style="min-height:40px" data-tav="${esc(r._aba)}:${r._linha}">Próxima fase ›</button>` : '')}${lnk(zap(r.whats, msgTrilha(r.nome, i)), '', 'bz')}<button class="bl" data-ed="trilha:${esc(r._aba)}:${r._linha}">Editar</button></div></article>`; }).join('') : '<p class="vazio">Ninguém nesta fase.</p>'}</section>`; }).join('')}</div>
-  <p class="note">A 4ª fase ainda está sem nome. Quando definir, troque o nome na lista da aba “Trilha do Recomeço” e na aba “Programas” da planilha da escala.</p>`;
+  ${FASES.some(f => /a definir/i.test(f)) ? '<p class="note">Há uma fase sem nome. Quando definir, troque o nome no config.js e na aba “Programas” da planilha da escala.</p>' : ''}`;
 }
 
 /* NÚCLEO DE CUIDADO */
@@ -1093,7 +994,7 @@ function telaCuidado(){
   const feitas = vis.filter(r => fold(r.sit) === 'realizada').sort((a, b) => (dataHora(b) || 0) - (dataHora(a) || 0));
   const feitasMes = feitas.filter(r => mesmoMes(toDate(r.data), hoje.getFullYear(), hoje.getMonth())).length;
   const ultVisita = n => feitas.find(v => fold(v.pessoa) === fold(n));
-  const itemV = r => { const d = dataHora(r), at = d && d < hoje; return `<div class="li"><span class="dt" style="width:52px;text-align:center;border-radius:12px;padding:6px 0;line-height:1.1;background:${at ? 'var(--warn-s)' : 'var(--pri-s)'};color:${at ? 'var(--warn)' : 'var(--pri)'}"><b style="display:block;font-size:20px;font-weight:800">${d ? pad(d.getDate()) : '?'}</b><span style="font-size:11.5px;font-weight:800;text-transform:uppercase">${d ? MESES[d.getMonth()].slice(0,3) : ''}</span></span>
+  const itemV = r => { const d = dataHora(r), at = d && d < hoje; return `<div class="li"><span class="dt${at ? ' vm' : ''}"><b>${d ? pad(d.getDate()) : '?'}</b>${d ? MESES[d.getMonth()].slice(0,3) : ''}</span>
     <div class="tx"><b>${esc(r.tipo || 'Visita')}: ${esc(r.pessoa)}</b><small>${d ? DIAS[d.getDay()] : ''}${r.hora ? ' · ' + esc(r.hora) : ''}${r.resp ? ' · ' + esc(r.resp) : ''}${at ? ' · <strong style="color:var(--warn)">atrasada</strong>' : ''}</small>${r.end ? `<small><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.end)}" target="_blank" rel="noopener">${esc(r.end)}</a></small>` : ''}</div>
     <div class="row" style="gap:6px;justify-content:flex-end">${lnk(linkAgendaVisita(r), 'Agenda', 'bl', IC.agenda)}<button class="bl" data-vfeita="${esc(r._aba)}:${r._linha}">Realizada</button><button class="bl" data-ed="visitas:${esc(r._aba)}:${r._linha}">Editar</button></div></div>`; };
   app().innerHTML = cab('Núcleo de cuidado', 'Pessoas em acompanhamento e agenda de visitas', `<button class="btn" data-novo="cuidado">${IC.mais}Nova pessoa</button><button class="btn pri" data-novo="visita">${IC.mais}Agendar visita</button>`) + avisoAbas() + `
@@ -1345,19 +1246,199 @@ async function telaAgenda(){
     <section class="gcard"><h2>Eventos de ${MESES[m].toLowerCase()}<span class="n">${es.length}</span></h2><div class="evl">${es.length ? es.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
 }
 
+/* =========================== LOUVOR =========================== */
+const lvEquipe = e => LV.lerEquipe(e.equipe), lvRep = e => LV.lerRep(e.rep);
+const escalasLouvor = () => (db.abas.lesc || []).map(r => ({ ...r, r, d: toDate(r.data), pub: fold(r.sit) === 'publicada' })).filter(e => e.d).sort((a, b) => a.d - b.d);
+const respostasDe = id => (db.abas.lres || []).filter(r => r.escala === id);
+const respDe = (id, n) => respostasDe(id).find(r => fold(r.nome) === fold(n))?.resp || '';
+const foraEm = (n, d) => (db.abas.lind || []).find(x => { const a = toDate(x.de), b = toDate(x.ate) || a; return fold(x.nome) === fold(n) && a && d >= a && d <= b; });
+const musicaDe = n => (db.abas.lmus || []).find(m => fold(m.nome) === fold(n));
+const infoLv = () => Object.fromEntries((db.abas.lmus || []).map(m => [fold(m.nome), m]));
+const cifraLv = async n => musicaDe(n)?.cifra || '';
+const FUNC_PADRAO = ['Ministro(a)', 'Back', 'Violão', 'Guitarra', 'Teclado', 'Baixo', 'Bateria', 'Sax', 'Técnico de som'];
+const ehLouvor = a => fold(a.nome).includes('louvor');
+const funcoesLv = () => [...new Set([...(C.LOUVOR_FUNCOES || FUNC_PADRAO), ...(db.abas.lequ || []).flatMap(r => lista(r.func))])];
+function usoMusicas(){ const u = new Map(); for (const e of escalasLouvor()) for (const m of lvRep(e)){ const k = fold(m.n), x = u.get(k) || { ano: 0, ult: null }; if (e.d <= hoje){ if (!x.ult || e.d > x.ult) x.ult = e.d; } if (e.d.getFullYear() === st.ly) x.ano++; u.set(k, x); } return u; }
+const vezesPessoa = (n, ini, fim) => escalasLouvor().filter(e => e.d >= ini && e.d <= fim && lvEquipe(e).some(p => fold(p.n) === fold(n))).length;
+const novoId = () => 'L' + Date.now().toString(36) + 'x' + Math.random().toString(36).slice(2, 5);
+
+/* leva os nomes para as linhas de Louvor da planilha da escala, para o Meu painel, a Escala do mês e o Quadro mostrarem o mesmo */
+async function levarParaEscala(data, equipe){
+  const d = toDate(data); if (DEMO || !APP.PLANILHA_ID || !d || d.getFullYear() !== ANO) return [];
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${APP.PLANILHA_ID}`, aba = MESES[d.getMonth()];
+  const v = (await gf(`${base}/values/${rng(aba, 'A1:AZ300')}?valueRenderOption=FORMATTED_VALUE`)).values || [];
+  const ld = v.slice(0, 6).findIndex(r => r.some(c => /^\d{1,2}\/\d{1,2}(\/\d{4})?$/.test(String(c).trim())));
+  const col = ld < 0 ? -1 : v[ld].findIndex(c => { const m = String(c).trim().match(/^(\d{1,2})\/(\d{1,2})/); return m && +m[1] === d.getDate() && +m[2] === d.getMonth() + 1; });
+  if (col < 0) return ['a data não está na planilha da escala'];
+  const falta = equipe.map(p => ({ ...p })), dados = []; let area = '';
+  for (let i = ld + 2; i < v.length; i++){ if (String(v[i][0] || '').trim()) area = v[i][0]; const f = fold(v[i][1]); if (!f || !fold(area).includes('louvor')) continue;
+    const k = falta.findIndex(p => fold(p.f) === f), n = k < 0 ? '' : falta.splice(k, 1)[0].n;
+    if (String(v[i][col] || '').trim() !== n) dados.push({ range: `'${aba}'!${colL(col)}${i + 1}`, values: [[n]] }); }
+  if (dados.length) await gf(`${base}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: dados }) });
+  mesesPub.clear();
+  return falta.map(p => p.f);
+}
+async function salvarEscala(r, o){
+  await salvar('lesc', r, o);
+  if (fold(o.sit) !== 'publicada'){ toast('Rascunho salvo. Só o admin vê.'); return; }
+  try { const f = await levarParaEscala(o.data, LV.lerEquipe(o.equipe)); toast(f.length ? `Publicada. Sem linha na escala do mês: ${f.join(', ')}.` : 'Escala de louvor publicada.'); }
+  catch (e) { toast('Publicada para os servos, mas não atualizei a escala do mês: ' + e.message); }
+}
+function textoEscala(e){
+  const eq = lvEquipe(e), rep = lvRep(e);
+  return [`*LOUVOR · ${DIAS[e.d.getDay()].toUpperCase()} ${fmtD(e.d).slice(0,5)}*${e.hora ? ' às ' + e.hora : ''}`, e.culto, '', '*Equipe*', ...eq.map(p => `${p.f}: ${p.n}`), rep.length ? '\n*Repertório*' : '', ...rep.map((m, i) => { const x = musicaDe(m.n), l = LV.http(x?.lvideo); return `${i+1}. ${m.n}${m.tom ? ` (${m.tom})` : ''}${l ? '\n' + l : ''}`; }), e.edata ? `\n*Ensaio:* ${fmtD(toDate(e.edata)).slice(0,5)}${e.ehora ? ' às ' + e.ehora : ''}${e.eloc ? ', ' + e.eloc : ''}` : '', e.obs ? `\n${e.obs}` : '', `\nConfirme sua presença: ${location.origin}/#louvor`].filter((x, i) => x !== '' || i === 2).join('\n');
+}
+
+const ABAS_LV = [['esc', 'Escalas'], ['rep', 'Repertório'], ['equ', 'Equipe'], ['avi', 'Avisos']];
+async function telaLouvor(){
+  if (st.ly == null){ st.ly = Math.max(hoje.getFullYear(), Math.min(ANO, hoje.getFullYear() + 1)); st.lm = st.ly === hoje.getFullYear() ? hoje.getMonth() : 0; st.lv = 'esc'; st.lvB = ''; }
+  const bt = { esc: ['lesc', 'Nova escala'], rep: ['lmus', 'Nova música'], equ: ['lequ', 'Adicionar pessoa'], avi: ['lavi', 'Novo aviso'] }[st.lv];
+  const topo = cab('Louvor', '', `<button class="btn pri" data-lv="${bt[0]}">${IC.mais}${bt[1]}</button>`) + avisoAbas() + `<div class="flt"><div class="seg" role="group" aria-label="Partes do louvor">${ABAS_LV.map(([k, t]) => `<button data-lvaba="${k}" aria-pressed="${st.lv === k}">${t}</button>`).join('')}</div>${st.lv === 'esc' ? `<div class="mnv"><button data-lvm="-1" aria-label="Mês anterior">‹</button><b>${MESES[st.lm]} ${st.ly}</b><button data-lvm="1" aria-label="Próximo mês">›</button></div>` : ''}</div>`;
+  if (st.lv === 'rep') return telaRep(topo);
+  if (st.lv === 'equ') return telaEqu(topo);
+  if (st.lv === 'avi'){ const l = (db.abas.lavi || []).slice().reverse(); app().innerHTML = topo + `<section class="gcard">${l.length ? l.map(a => `<div class="li"><div class="tx"><b style="white-space:normal">${esc(a.aviso)}</b><small>${fmtD(toDate(a.data))}${a.ate ? ` · aparece até ${fmtD(toDate(a.ate))}` : ''}</small></div><button class="bl" data-ed="lavi:${esc(a._aba)}:${a._linha}">Editar</button></div>`).join('') : '<p class="vazio">Nenhum aviso. O que você escrever aqui aparece no Louvor de todos os servos.</p>'}</section>`; return; }
+  const chave = `${st.ly}-${st.lm}`, md = await mesPub(st.ly, st.lm); if (st.v !== 'g-louvor' || chave !== `${st.ly}-${st.lm}` || st.lv !== 'esc') return;
+  const es = escalasLouvor().filter(e => mesmoMes(e.d, st.ly, st.lm)), sem = (md?.cultos || []).filter(c => !es.some(e => +e.d === +c.data));
+  const itens = [...es.map(e => ({ d: e.d, h: cartaoEscala(e, md) })), ...sem.map(c => ({ d: c.data, h: `<article class="gcard lvs"><span class="dl"><b>${pad(c.data.getDate())}</b>${DIAS[c.data.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(c.tipo)}</b><small>${(() => { const n = md.areas.filter(ehLouvor).flatMap(a => nomesArea(a, c)); return n.length ? 'Na planilha: ' + esc(n.join(', ')) : 'Louvor ainda sem escala'; })()}</small></div><button class="btn" data-lvnovo="${fmtD(c.data)}">Montar</button></article>` }))].sort((a, b) => a.d - b.d);
+  app().innerHTML = topo + (itens.map(i => i.h).join('') || '<div class="gcard vazio">Nenhum culto neste mês na planilha da escala. Use “Nova escala” para criar uma.</div>');
+}
+function cartaoEscala(e, md){
+  const eq = lvEquipe(e), rep = lvRep(e), k = `${esc(e._aba)}:${e._linha}`, c = md?.cultos.find(c => +c.data === +e.d);
+  const outras = n => c ? md.areas.filter(a => !ehLouvor(a) && nomesArea(a, c).some(x => fold(x) === fold(n))).map(a => a.nome) : [];
+  const av = eq.flatMap(p => [foraEm(p.n, e.d) && `${p.n} avisou que não pode nesta data`, respDe(e.id, p.n) === 'Não posso' && `${p.n} respondeu que não pode${(m => m ? ` (${m})` : '')(respostasDe(e.id).find(r => fold(r.nome) === fold(p.n))?.motivo)}`]).filter(Boolean);
+  const dup = eq.filter(p => outras(p.n).length).map(p => `${p.n} (${outras(p.n).join(', ')})`); 
+  const conf = eq.filter(p => respDe(e.id, p.n) === 'Confirmado').length;
+  return `<article class="gcard lve"><header><span class="dl on"><b>${pad(e.d.getDate())}</b>${DIAS[e.d.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(e.culto || 'Culto')}</b><small>${[e.hora, e.edata && `ensaio ${fmtD(toDate(e.edata)).slice(0,5)}${e.ehora ? ' às ' + e.ehora : ''}`].filter(Boolean).map(esc).join(' · ')}</small></div>${e.pub ? `<span class="tag ${conf === eq.length && conf ? 'ok' : 'az'}">${conf} de ${eq.length} confirmados</span>` : '<span class="tag am">Rascunho</span>'}</header>
+    ${av.length ? `<div class="aviso vm">${av.map(esc).join('<br>')}</div>` : ''}${dup.length ? `<details class="dmais"><summary>${dup.length > 1 ? `${dup.length} pessoas servem` : '1 pessoa serve'} em outra área neste culto</summary><p class="note">${dup.map(esc).join('<br>')}</p></details>` : ''}
+    <div class="g2"><div><h3>Equipe</h3>${eq.map(p => { const r = respDe(e.id, p.n); return `<p><span>${esc(p.f)}</span><b>${esc(p.n)}</b>${e.pub ? (r === 'Confirmado' ? '<em class="up">✓ confirmado</em>' : r ? '<em class="dn">✕ não pode</em>' : '<em>aguardando</em>') : ''}</p>`; }).join('') || '<p class="vazio">Sem equipe.</p>'}</div>
+    <div><h3>Repertório</h3>${rep.map((m, i) => `<p><button class="lk" data-lvpal="${k}" data-i="${i}">${i+1}. ${esc(m.n)}</button>${m.tom ? `<span class="tag">${esc(m.tom)}</span>` : ''}</p>`).join('') || '<p class="vazio">Sem músicas.</p>'}</div></div>${e.obs ? `<p class="note">${esc(e.obs)}</p>` : ''}
+    <div class="row"><button class="btn" data-ed="lesc:${k}">Editar</button>${e.pub ? '' : `<button class="btn pri" data-lvpub="${k}">Publicar</button>`}<a class="bz" href="https://wa.me/?text=${encodeURIComponent(textoEscala(e))}" target="_blank" rel="noopener">${IC.zap}Enviar no grupo</a>${rep.length ? `<button class="btn" data-lvpal="${k}" data-i="0">Abrir cifras</button>` : ''}<button class="btn" data-lvcop="${k}">Duplicar</button></div></article>`;
+}
+function telaRep(topo){
+  const l = db.abas.lmus || [], u = usoMusicas(), temas = [...new Set(l.flatMap(m => lista(m.tema)))].sort((a, b) => a.localeCompare(b, 'pt'));
+  app().innerHTML = topo + `<div class="flt"><input type="search" id="lvB" placeholder="Buscar música, artista ou tema" value="${esc(st.lvB)}" aria-label="Buscar música"><select id="lvT" aria-label="Tema"><option value="">Todos os temas</option>${temas.map(t => `<option${t === st.lvT ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><select id="lvO" aria-label="Ordem"><option value="nome">Por nome</option><option value="tempo"${st.lvO === 'tempo' ? ' selected' : ''}>Há mais tempo sem tocar</option><option value="mais"${st.lvO === 'mais' ? ' selected' : ''}>Mais tocadas no ano</option></select><button class="btn" data-lv="imp">Colar lista</button></div>
+  <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Música</th><th>Tom</th><th class="hm">BPM</th><th class="hm">Temas</th><th class="hm">Última vez</th><th class="num hm">Em ${st.ly}</th><th></th></tr></thead><tbody id="lvL"></tbody></table></div></section>`;
+  const pinta = () => { const q = fold(st.lvB), x = m => u.get(fold(m.nome)) || { ano: 0, ult: null };
+    const f = l.filter(m => (!q || fold([m.nome, m.artista, m.tema].join(' ')).includes(q)) && (!st.lvT || lista(m.tema).includes(st.lvT))).sort((a, b) => st.lvO === 'tempo' ? (x(a).ult || 0) - (x(b).ult || 0) : st.lvO === 'mais' ? x(b).ano - x(a).ano : String(a.nome).localeCompare(String(b.nome), 'pt'));
+    $('lvL').innerHTML = f.map(m => `<tr data-ed="lmus:${esc(m._aba)}:${m._linha}"><td class="nm">${esc(m.nome)}${m.artista ? `<small class="note" style="display:block;font-weight:500">${esc(m.artista)}</small>` : ''}${fold(m.sit) && fold(m.sit) !== 'ativa' ? ` <span class="tag am">${esc(m.sit)}</span>` : ''}</td><td>${esc(m.tom) || '—'}</td><td class="hm">${esc(m.bpm) || '—'}</td><td class="hm"><div class="tags">${lista(m.tema).map(t => `<span class="tag az">${esc(t)}</span>`).join('')}</div></td><td class="hm">${x(m).ult ? fmtD(x(m).ult) : 'nunca'}</td><td class="num hm">${x(m).ano}</td><td style="text-align:right"><button class="bl" data-lvver="${esc(m.nome)}">${m.cifra ? 'Cifra' : 'Abrir'}</button></td></tr>`).join('') || `<tr><td colspan="7" class="vazio" style="text-align:center;padding:30px">${l.length ? 'Nenhuma música encontrada.' : 'Repertório vazio. Use “Colar lista” para trazer várias de uma vez.'}</td></tr>`; };
+  pinta(); $('lvB').oninput = e => { st.lvB = e.target.value; pinta(); }; $('lvT').onchange = e => { st.lvT = e.target.value; pinta(); }; $('lvO').onchange = e => { st.lvO = e.target.value; pinta(); };
+}
+function telaEqu(topo){
+  const l = (db.abas.lequ || []).slice().sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt')), a = new Date(hoje), b = new Date(hoje); a.setDate(a.getDate() - 60); b.setDate(b.getDate() + 60);
+  const ind = (db.abas.lind || []).filter(x => (toDate(x.ate) || toDate(x.de)) >= hoje).sort((x, y) => toDate(x.de) - toDate(y.de)), mx = Math.max(1, ...l.map(p => vezesPessoa(p.nome, a, b)));
+  app().innerHTML = topo + `<div class="g2 g21"><section class="gcard"><h2>Equipe<span class="n so-pc">escalas em 120 dias (60 antes e 60 depois de hoje)</span></h2>${l.length ? l.map(p => { const n = vezesPessoa(p.nome, a, b); return `<div class="li"><span class="av2">${esc(iniciais(p.nome))}</span><div class="tx"><b>${esc(p.nome)}</b><small>${esc(p.func) || 'Sem função'}</small></div><div class="barra" style="--w:${n / mx * 100}%;--c:var(--pri);width:110px"><span></span><b>${n}</b><i></i></div><button class="bl" data-ed="lequ:${esc(p._aba)}:${p._linha}">Editar</button></div>`; }).join('') : '<p class="vazio">Ninguém cadastrado ainda.</p><button class="btn" data-lv="traz">Trazer quem já está na escala do ano</button>'}</section>
+    <section class="gcard"><h2>Não podem servir</h2>${ind.length ? ind.map(x => `<div class="li"><div class="tx"><b>${esc(x.nome)}</b><small>${fmtD(toDate(x.de)).slice(0,5)}${x.ate && +toDate(x.ate) !== +toDate(x.de) ? ' a ' + fmtD(toDate(x.ate)).slice(0,5) : ''}${x.motivo ? ' · ' + esc(x.motivo) : ''}</small></div><button class="bl" data-ed="lind:${esc(x._aba)}:${x._linha}">Editar</button></div>`).join('') : '<p class="vazio">Nenhuma data avisada.</p>'}<button class="btn" data-lv="lind" style="margin-top:8px">Marcar data</button></section></div>`;
+}
+
+/* formulários */
+function formMusica(r){
+  formulario({ titulo: r ? 'Editar música' : 'Nova música', valores: r || { sit: 'Ativa' }, campos: [ { k: 'nome', l: 'Nome', req: 1 }, { k: 'artista', l: 'Artista ou ministério', meia: 1 }, { k: 'tema', l: 'Temas (separados por vírgula)', meia: 1 },
+      { k: 'tom', l: 'Tom da cifra', list: LV.TONS.flatMap(t => [t, t + 'm']), meia: 1 }, { k: 'bpm', l: 'BPM', t: 'num', meia: 1 }, { k: 'cifra', l: 'Cifra e letra (acordes na linha de cima)', t: 'area' },
+      { k: 'lcifra', l: 'Link da cifra', t: 'url', meia: 1 }, { k: 'lvideo', l: 'Link do vídeo', t: 'url', meia: 1 }, { k: 'sit', l: 'Situação', t: 'select', o: ['Ativa', 'Ensaiando', 'Arquivada'], meia: 1 }, { k: 'obs', l: 'Observações', meia: 1 } ],
+    onSalvar: async o => { o.nome = LV.limpo(o.nome); const j = musicaDe(o.nome); if (j && j._linha !== r?._linha) throw new Error('já existe uma música com esse nome.');
+      const velho = r && String(r.nome); await salvar('lmus', r, o);
+      if (velho && fold(velho) !== fold(o.nome)) for (const e of escalasLouvor()) if (lvRep(e).some(m => fold(m.n) === fold(velho))) await salvar('lesc', e.r, { rep: LV.gravaRep(lvRep(e).map(m => fold(m.n) === fold(velho) ? { ...m, n: o.nome } : m)) });
+      toast('Música salva.'); }, onApagar: r && apagarReg(r) });
+  const t = $('gf_cifra'); t.style.cssText = 'font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:220px;white-space:pre;overflow:auto';
+}
+function formEquipe(r){ APP.pessoas().then(ps => formulario({ titulo: r ? 'Editar pessoa' : 'Adicionar à equipe de louvor', nota: 'Use o mesmo nome da aba Pessoas da escala. É assim que o servo vê a própria escala.', valores: r || {}, campos: [ { k: 'nome', l: 'Nome', req: 1, list: ps }, { k: 'func', l: 'Funções', t: 'checks', o: funcoesLv() }, { k: 'obs', l: 'Observações' } ],
+  onSalvar: async o => { o.nome = LV.limpo(o.nome); if (!r && (db.abas.lequ || []).some(x => fold(x.nome) === fold(o.nome))) throw new Error('essa pessoa já está na equipe.'); await salvar('lequ', r, o); toast('Equipe atualizada.'); }, onApagar: r && apagarReg(r) })); }
+const formInd = r => formulario({ titulo: 'Data em que não pode servir', valores: r || {}, campos: [ { k: 'nome', l: 'Nome', req: 1, list: (db.abas.lequ || []).map(x => String(x.nome)) }, { k: 'de', l: 'De', t: 'date', req: 1, meia: 1 }, { k: 'ate', l: 'Até', t: 'date', meia: 1 }, { k: 'motivo', l: 'Motivo' } ], onSalvar: async o => { o.ate ||= o.de; await salvar('lind', r, o); toast('Data salva.'); }, onApagar: r && apagarReg(r) });
+const formAvisoLv = r => formulario({ titulo: r ? 'Editar aviso' : 'Novo aviso', valores: r || { data: fmtD(hoje) }, campos: [ { k: 'aviso', l: 'Aviso', t: 'area', req: 1 }, { k: 'data', l: 'Data', t: 'date', meia: 1 }, { k: 'ate', l: 'Mostrar até (vazio = sempre)', t: 'date', meia: 1 } ], onSalvar: async o => { await salvar('lavi', r, o); toast('Aviso salvo.'); }, onApagar: r && apagarReg(r) });
+const formColar = () => formulario({ titulo: 'Colar lista de músicas', nota: 'Uma por linha, no formato <b>Nome | Artista | Tom</b>. Artista e tom são opcionais. As que já existem são ignoradas.', campos: [ { k: 'txt', l: 'Músicas', t: 'area', req: 1 } ], onSalvar: async o => { const ja = new Set((db.abas.lmus || []).map(m => fold(m.nome))), n = [];
+  for (const l of o.txt.split('\n')){ const [nome, artista = '', tom = ''] = l.split('|').map(LV.limpo); if (!nome || ja.has(fold(nome))) continue; ja.add(fold(nome)); n.push({ nome, artista, tom, sit: 'Ativa' }); }
+  if (!n.length) throw new Error('nenhuma música nova na lista.'); await incluirMuitos('lmus', n); await carregar(true); toast(`${n.length} músicas adicionadas.`); } });
+
+async function formEscala(r, pre = {}){
+  const e = r || pre, ps = await APP.pessoas(), nomes = [...new Set([...(db.abas.lequ || []).map(x => String(x.nome)), ...ps])];
+  let eq = LV.lerEquipe(e.equipe), rep = LV.lerRep(e.rep), md = null, c = null;
+  const acha = async data => { const d = toDate(data); md = d ? await mesPub(d.getFullYear(), d.getMonth()) : null; c = md?.cultos.find(x => +x.data === +d) || null; };
+  await acha(e.data);
+  const daPlanilha = () => c ? md.areas.filter(ehLouvor).flatMap(a => a.roles.map(([k, lab]) => ({ f: lab || 'Equipe', n: c.slots[a.id + '.' + k] || '' }))) : [];
+  if (!r && !eq.length) eq = daPlanilha(); if (!eq.length) eq = ['Ministro(a)', 'Back', 'Violão', 'Teclado', 'Baixo', 'Bateria'].map(f => ({ f, n: '' })); if (!rep.length) rep = [{ n: '', tom: '' }];
+  const cp = (k, l, t = 'text', v = e[k]) => `<label>${l}<input name="${k}" type="${t}" value="${esc(t === 'date' ? isoD(toDate(v)) : v ?? '')}"></label>`;
+  $('gFrm').innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button><h2 id="gDlgT">${r ? 'Editar escala de louvor' : 'Nova escala de louvor'}</h2>
+    <div class="g">${cp('data', 'Data *', 'date')}${cp('hora', 'Horário', 'time')}</div>${cp('culto', 'Culto', 'text', e.culto || c?.tipo)}
+    <fieldset><legend>Equipe</legend><div id="leE" class="lel"></div><div class="row"><button type="button" class="bl" data-mE>${IC.mais}Função</button><button type="button" class="bl" data-sE>Sugerir equipe</button></div></fieldset>
+    <fieldset><legend>Repertório</legend><div id="leR" class="lel"></div><div class="row"><button type="button" class="bl" data-mR>${IC.mais}Música</button><button type="button" class="bl" data-sR>Sugerir músicas</button></div></fieldset>
+    <div class="g">${cp('edata', 'Data do ensaio', 'date')}${cp('ehora', 'Horário do ensaio', 'time')}</div>${cp('eloc', 'Local do ensaio')}<label>Observações<textarea name="obs">${esc(e.obs || '')}</textarea></label>
+    <datalist id="leN">${nomes.map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="leF">${funcoesLv().map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="leM">${(db.abas.lmus || []).filter(m => fold(m.sit) !== 'arquivada').map(m => `<option value="${esc(m.nome)}">${esc(m.artista || '')}</option>`).join('')}</datalist><datalist id="leT">${LV.TONS.map(t => `<option value="${t}">`).join('')}</datalist>
+    <div class="bt">${r ? '<button type="button" class="bl esq" data-apagar>Apagar</button>' : ''}<button type="button" class="bl" data-rasc>Salvar rascunho</button><button type="submit" class="btn pri" data-ok>Publicar</button></div>`;
+  const F = $('gFrm'), dia = () => toDate(F.querySelector('[name=data]').value);
+  const alerta = p => { const d = dia(); if (!p.n || !d) return ''; const a = [];
+    if (foraEm(p.n, d)) a.push('não pode nesta data'); if (c) for (const x of md.areas) if (!ehLouvor(x) && nomesArea(x, c).some(n => fold(n) === fold(p.n))) a.push('já está em ' + x.nome);
+    if (eq.filter(x => fold(x.n) === fold(p.n)).length > 1) a.push('repetido na equipe'); return a.join(' · '); };
+  const pinta = () => {
+    $('leE').innerHTML = eq.map((p, i) => `<div class="le" data-i="${i}"><input value="${esc(p.f)}" data-c="f" list="leF" aria-label="Função" placeholder="Função"><input value="${esc(p.n)}" data-c="n" list="leN" aria-label="Nome" placeholder="Nome"><button type="button" data-tE aria-label="Remover">×</button><small>${esc(alerta(p))}</small></div>`).join('');
+    $('leR').innerHTML = rep.map((m, i) => `<div class="le m" data-i="${i}"><input value="${esc(m.n)}" data-c="n" list="leM" aria-label="Música" placeholder="Música"><input value="${esc(m.tom)}" data-c="tom" list="leT" aria-label="Tom" placeholder="Tom"><button type="button" data-uR aria-label="Subir" ${i ? '' : 'disabled'}>↑</button><button type="button" data-tR aria-label="Remover">×</button><small>${m.n && !musicaDe(m.n) ? 'ainda não está no repertório' : ''}</small></div>`).join(''); };
+  pinta();
+  F.onchange = async ev => { const t = ev.target, li = t.closest('.le');
+    if (t.name === 'data'){ await acha(t.value); const cu = F.querySelector('[name=culto]'); if (!cu.value && c) cu.value = c.tipo; if (!eq.some(p => p.n)){ const x = daPlanilha(); if (x.length) eq = x; } return pinta(); }
+    if (!li) return; const l = li.classList.contains('m') ? rep : eq, o = l[+li.dataset.i]; o[t.dataset.c] = t.value.trim(); if (l === rep && t.dataset.c === 'n' && !o.tom) o.tom = String(musicaDe(o.n)?.tom || ''); pinta(); };
+  const salva = async (sit, b) => { const d = dia(); if (!d){ toast('Preencha a data.'); return; } if (sit === 'Publicada' && !eq.some(p => p.n)){ toast('Coloque pelo menos uma pessoa na equipe.'); return; }
+    const o = { id: e.id || novoId(), sit, equipe: LV.gravaEquipe(eq), rep: LV.gravaRep(rep) }; for (const k of ['hora', 'culto', 'eloc', 'obs', 'ehora']) o[k] = F.querySelector(`[name=${k}]`).value.trim(); o.data = fmtD(d); o.edata = fmtD(toDate(F.querySelector('[name=edata]').value));
+    if (!r) delete o._; if (escalasLouvor().some(x => +x.d === +d && x.id !== o.id && (x.hora || '') === o.hora)){ toast('Já existe uma escala nesse dia e horário.'); return; }
+    b.disabled = true; const tx = b.textContent; b.textContent = 'Salvando…';
+    try { await salvarEscala(r, o); $('gDlg').close(); st.ly = d.getFullYear(); st.lm = d.getMonth(); render(); } catch (er) { toast('Não salvou: ' + er.message); b.disabled = false; b.textContent = tx; } };
+  dlgSalvar = () => salva('Publicada', F.querySelector('[data-ok]'));
+  F.onclick = async ev => { const g = s => ev.target.closest(s), i = +g('.le')?.dataset.i;
+    if (g('[data-fechar]')) return $('gDlg').close(); if (g('[data-rasc]')) return salva('Rascunho', g('[data-rasc]'));
+    if (g('[data-mE]')) eq.push({ f: '', n: '' }); else if (g('[data-tE]')) eq.splice(i, 1); else if (g('[data-mR]')) rep.push({ n: '', tom: '' }); else if (g('[data-tR]')) rep.splice(i, 1); else if (g('[data-uR]')) [rep[i-1], rep[i]] = [rep[i], rep[i-1]];
+    else if (g('[data-sE]')){ const d = dia(); if (!d){ toast('Escolha a data primeiro.'); return; } const a = new Date(d), b = new Date(d); a.setDate(a.getDate() - 45); b.setDate(b.getDate() + 45); let n = 0;
+      for (const p of eq) if (!p.n){ const x = (db.abas.lequ || []).filter(q => lista(q.func).some(f => fold(f) === fold(p.f)) && !eq.some(z => fold(z.n) === fold(q.nome)) && !alerta({ n: q.nome })).sort((s, t) => vezesPessoa(s.nome, a, b) - vezesPessoa(t.nome, a, b))[0]; if (x){ p.n = String(x.nome); n++; } }
+      toast(n ? `${n} sugeridos, começando por quem serviu menos.` : 'Ninguém livre com essas funções na Equipe.'); }
+    else if (g('[data-sR]')){ const u = usoMusicas(), lim = new Date(hoje); lim.setDate(lim.getDate() - 30); rep = rep.filter(m => m.n); const x = (db.abas.lmus || []).filter(m => (!fold(m.sit) || fold(m.sit) === 'ativa') && !rep.some(z => fold(z.n) === fold(m.nome)) && !(u.get(fold(m.nome))?.ult > lim)).sort((s, t) => (u.get(fold(s.nome))?.ult || 0) - (u.get(fold(t.nome))?.ult || 0)).slice(0, Math.max(1, 4 - rep.length)); rep.push(...x.map(m => ({ n: String(m.nome), tom: String(m.tom || '') }))); toast(x.length ? 'Músicas que não tocam há mais de 30 dias.' : 'Nenhuma música parada há mais de 30 dias.'); if (!rep.length) rep = [{ n: '', tom: '' }]; }
+    else if (g('[data-apagar]')){ const b = g('[data-apagar]'); if (b.dataset.c !== '1'){ b.dataset.c = '1'; b.textContent = 'Toque de novo para apagar'; return; } b.disabled = true; try { if (fold(r.sit) === 'publicada') await levarParaEscala(r.data, []).catch(() => {}); await api.apagar(r._sid, r._linha); await carregar(true); $('gDlg').close(); render(); toast('Escala apagada.'); } catch (er) { toast('Não apagou: ' + er.message); b.disabled = false; } return; }
+    else return; pinta(); };
+  $('gDlg').showModal();
+}
+function cliqueLouvor(t){
+  const g = k => t.closest(`[data-${k}]`); let b;
+  if (b = g('lvaba')){ st.lv = b.dataset.lvaba; render(); return true; }
+  if (b = g('lvm')){ const d = new Date(st.ly, st.lm + +b.dataset.lvm, 1); st.ly = d.getFullYear(); st.lm = d.getMonth(); render(); return true; }
+  if (b = g('lvver')){ const m = musicaDe(b.dataset.lvver); LV.abrirPalco([{ n: String(m.nome), tom: '' }], 0, cifraLv, infoLv()); return true; }
+  if (b = g('lvpal')){ const r = acharA(b.dataset.lvpal); LV.abrirPalco(lvRep(r), +b.dataset.i, cifraLv, infoLv()); return true; }
+  if (b = g('lvnovo')){ formEscala(null, { data: b.dataset.lvnovo }); return true; }
+  if (b = g('lvcop')){ const r = acharA(b.dataset.lvcop); formEscala(null, { equipe: r.equipe, rep: r.rep, hora: r.hora, culto: '', data: '' }); return true; }
+  if (b = g('lvpub')){ const r = acharA(b.dataset.lvpub); b.disabled = true; salvarEscala(r, { ...Object.fromEntries(TABS.lesc.cols.map(([k]) => [k, r[k]])), sit: 'Publicada' }).then(render).catch(e => { toast('Não publicou: ' + e.message); b.disabled = false; }); return true; }
+  if (b = g('lv')){ const k = b.dataset.lv; if (k === 'traz'){ b.disabled = true; trazerEquipe().catch(e => { toast('Não trouxe: ' + e.message); b.disabled = false; }); } else ({ lesc: () => formEscala(null), lmus: () => formMusica(), lequ: () => formEquipe(), lavi: () => formAvisoLv(), lind: () => formInd(), imp: formColar })[k](); return true; }
+  return false;
+}
+async function trazerEquipe(){
+  const p = new Map(); for (let m = 0; m < 12; m++){ const md = await mesPub(ANO, m); if (md) for (const a of md.areas.filter(ehLouvor)) for (const [k, lab] of a.roles) for (const c of md.cultos){ const n = c.slots[a.id + '.' + k]; if (!n) continue; const x = p.get(fold(n)) || { nome: n, f: new Set() }; x.f.add(lab || 'Equipe'); p.set(fold(n), x); } }
+  if (!p.size){ toast('Ninguém escalado em Louvor na planilha ainda.'); render(); return; }
+  await incluirMuitos('lequ', [...p.values()].map(x => ({ nome: x.nome, func: [...x.f].join(', ') }))); await carregar(true); toast(`${p.size} pessoas adicionadas.`); render();
+}
+
 /* CONFIGURAR */
 function telaConfig(){
-  const v = k => esc(local[k] || CONFIG[k] || '');
+const v = k => esc(C[k] || '');
   const origem = location.origin;
-  app().innerHTML = cab('Configurar', 'Ligação com o Google. Feito uma vez só.') + `
+  const campoC = (k, l, ph = '') => `<label>${l}<input name="${k}" value="${v(k)}" placeholder="${esc(ph)}"></label>`;
+  const DN = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], dc = C.DIAS_DE_CULTO || [0, 3];
+  const chk = (n, val, on, rot) => `<label style="display:flex;align-items:center;gap:10px;font-weight:600"><input type="checkbox" name="${n}" value="${val}" ${on ? 'checked' : ''} style="width:20px;height:20px;min-height:0;flex:none">${rot}</label>`;
+  app().innerHTML = cab('Configurar', `Versão do app: ${VERSAO}`) + `
   ${DEMO ? '<div class="aviso">Você está no modo demonstração, com dados fictícios. Para usar os dados reais, abra o endereço sem <code>?demo</code>.</div>' : ''}
   <form class="gcard frm" id="cfgF" style="padding:20px">
-    <label>Link da planilha privada da gestão<input name="GESTAO_ID" value="${v('GESTAO_ID')}" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
-    <label>ID do cliente Google (OAuth)<input name="CLIENT_ID" value="${v('CLIENT_ID')}" placeholder="123456-abc.apps.googleusercontent.com"></label>
-    <label>ID do Google Agenda da igreja<input name="AGENDA_ID" value="${v('AGENDA_ID')}" placeholder="Vazio = agenda principal de quem entrou"></label>
-    <label>Nome da igreja (para as mensagens)<input name="IGREJA" value="${v('IGREJA')}" placeholder="Ex.: Igreja Engenho"></label>
-    <div class="bt"><button class="btn pri" type="submit">Salvar neste aparelho</button></div>
-    <p class="note">Isso fica salvo só neste aparelho. Para valer em todos, peça para colocar os mesmos valores no topo do arquivo <code>gestao.js</code>.</p>
+    <p class="note">Preencha, toque em <b>Baixar config.js</b> e envie o arquivo para o GitHub desta igreja. Nada muda no site até o arquivo novo ser enviado.</p>
+    <h2>A igreja</h2>
+    ${campoC('NOME', 'Nome da igreja', 'Ex.: Igreja da Paz')}
+    ${campoC('ANO', 'Ano da escala', '2027')}
+    <div><b>Dias de culto</b><div class="row" style="margin-top:8px;gap:14px">${DN.map((d, i) => chk('DIA', i, dc.includes(i), d)).join('')}</div></div>
+    ${campoC('LOGO', 'Logo da igreja (nome do arquivo enviado junto, opcional)', '/logo.png')}
+    <label>Cor de apoio (cultos de meio de semana)<input type="color" name="COR_MENU" value="${v('COR_MENU') || '#1d2b53'}"></label>
+    <label>Cor principal<input type="color" name="COR_DESTAQUE" value="${v('COR_DESTAQUE') || '#2b5cf0'}"></label>
+    <h2>Ligações</h2>
+    ${campoC('PLANILHA_ESCALA', 'Link da planilha da escala', 'https://docs.google.com/spreadsheets/d/…')}
+    ${campoC('PIN_URL', 'Endereço do Apps Script (PIN dos servos)', 'https://script.google.com/macros/s/…/exec')}
+    ${campoC('PLANILHA_GESTAO', 'Link da planilha privada da gestão', 'https://docs.google.com/spreadsheets/d/…')}
+    ${campoC('CLIENT_ID', 'ID do cliente Google (login do admin)', '123456-abc.apps.googleusercontent.com')}
+    ${campoC('AGENDA_ID', 'ID do Google Agenda da igreja', 'Vazio = agenda principal de quem entrou')}
+    <h2>O que esta igreja usa</h2>
+    <div style="display:grid;gap:10px">${RECURSOS.map(x => chk('REC', x.id, ligado(x.id), `<span>${esc(x.nome)}<small class="note"> · desde ${esc(x.desde)}</small></span>`)).join('')}</div>
+    <h2>PIN do Financeiro</h2>
+    <label>${C.FIN_PIN_HASH ? 'Novo PIN (vazio = manter o atual)' : 'PIN (vazio = sem PIN)'}<input name="PIN_FIN" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+    <div class="bt"><button class="btn pri" type="submit">Baixar config.js</button></div>
   </form>
   <section class="gcard"><h2>Como ligar o login Google</h2>
     <div class="passo"><b>1. Crie o projeto no Google Cloud</b><ol><li>Abra <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> com a sua conta e crie um projeto (ex.: “Gestão da igreja”).</li><li>Em <b>APIs e serviços › Biblioteca</b>, ative a <b>Google Sheets API</b> e a <b>Google Calendar API</b>.</li></ol></div>
@@ -1367,24 +1448,35 @@ function telaConfig(){
     <div class="passo"><b>5. Agenda (opcional)</b><ol><li>No Google Agenda, em <b>Configurações › (sua agenda) › Integrar agenda</b>, copie o <b>ID da agenda</b> e cole acima. Compartilhe essa agenda com os outros administradores.</li></ol></div>
     <div class="passo"><b>6. Cartão pelo celular (opcional)</b><ol><li>Crie um Formulário Google com as perguntas do cartão: Nome, Celular - WhatsApp, Pertence a alguma igreja?, Qual igreja?, Como conheceu a nossa igreja?, Áreas de maior necessidade.</li><li>Em <b>Respostas › Vincular ao Planilhas</b>, escolha a planilha da gestão. A aba “Respostas ao formulário” entra sozinha em Amigos do coração.</li></ol></div>
   </section>`;
-  $('cfgF').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); const o = {};
-    for (const [k, val] of fd) { let s = String(val).trim(); if (k === 'GESTAO_ID'){ const mm = s.match(/\/d\/([\w-]{20,})/); if (mm) s = mm[1]; } if (s) o[k] = s; }
-    local = o; localStorage.setItem('gestao-cfg', JSON.stringify(o)); db.carregado = false; ev.cache.clear(); toast('Configuração salva.'); location.hash = '#g-painel'; };
+$('cfgF').onsubmit = async e => { e.preventDefault(); const fd = new FormData(e.target), o = { ...C };
+    const soId = s => s.match(/\/d\/([\w-]{20,})/)?.[1] || s;
+    for (const k of ['NOME','LOGO','COR_MENU','COR_DESTAQUE','PIN_URL','CLIENT_ID','AGENDA_ID']) o[k] = String(fd.get(k) || '').trim();
+    for (const k of ['PLANILHA_ESCALA','PLANILHA_GESTAO']) o[k] = soId(String(fd.get(k) || '').trim());
+    o.ANO = +fd.get('ANO') || new Date().getFullYear();
+    o.DIAS_DE_CULTO = fd.getAll('DIA').map(Number);
+    o.RECURSOS = { ...C.RECURSOS }; const on = fd.getAll('REC'); for (const x of RECURSOS) o.RECURSOS[x.id] = on.includes(x.id);
+    const pin = String(fd.get('PIN_FIN') || '').trim();
+    if (pin){ o.FIN_PIN_SAL = crypto.randomUUID(); o.FIN_PIN_HASH = await hashPin(pin, o.FIN_PIN_SAL); }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([`/* Configuração desta igreja. É o único arquivo diferente entre as igrejas.\n   Ao atualizar o app, NÃO substitua este arquivo. */\nwindow.IGREJA = ${JSON.stringify(o, null, 2)};\n`], { type: 'text/javascript' }));
+    a.download = 'config.js'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast('Arquivo baixado. Agora envie para o GitHub desta igreja.'); };
 }
 
 /* ---------- render e rotas ---------- */
-const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado, 'g-acesso': telaAcesso };
+const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado, 'g-acesso': telaAcesso, 'g-louvor': telaLouvor };
 async function render(){
   const h = location.hash.slice(1);
   const g = h.startsWith('g-');
   document.body.classList.toggle('gv', g);
-  for (const a of document.querySelectorAll('#gSide a[data-h]')){ const on = a.dataset.h === h || (!g && a.dataset.h === 'inicio'); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }
-  $('gTit').textContent = g ? (NAV.find(n => n[0] === h)?.[1] || 'Configurar') : 'Escalas';
-  $('gConta').textContent = DEMO ? 'Modo demonstração' : quem ? 'Conectado: ' + quem : '';
-  $('gSair').querySelector('span').textContent = tok ? 'Sair da conta Google' : 'Sair do modo admin';
-  const pid = cfg('GESTAO_ID'); $('gPlan').hidden = !pid || DEMO; $('gPlan').href = `https://docs.google.com/spreadsheets/d/${pid}/edit`;
+  const at = g ? (NAV.some(n => n[0] === h) ? h : 'g-painel') : 'mes';
+  for (const a of document.querySelectorAll('#gSide a[data-h],#gTabs a')) a.dataset.h === at ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  const mais = document.querySelector('[data-g-mais]'); ABAS_CEL.includes(at) ? mais.removeAttribute('aria-current') : mais.setAttribute('aria-current', 'page');
+  document.querySelector('.gConta').textContent = conta(); document.querySelector('.gSairT').title = rotSair(); document.querySelector('.gSairT').setAttribute('aria-label', rotSair());
+  document.body.classList.add('interna'); document.querySelector('[data-opcoes]').hidden = !opcTela().length;
   if (!g) return;
-  st.v = TELAS[h] ? h : 'g-painel';
+  st.v = TELAS[h] && telaLigada(h) ? h : 'g-painel';
+  document.body.dataset.tela = st.v; document.body.classList.toggle('interna', st.v !== 'g-painel');
   if (st.v === 'g-config') return telaConfig();
   if (!logado()) return telaLogin();
   if (!db.carregado){
@@ -1393,18 +1485,19 @@ async function render(){
     if (!db.carregado) return telaErro();
   }
   if (st.v === 'g-fin' && !finLiberado()) return telaPin();
+  const mudou = render.v !== st.v; render.v = st.v;
   await TELAS[st.v]();
-  scrollTo({ top: 0 });
+  if (mudou) scrollTo({ top: 0 });
 }
-/* PIN do Financeiro: uma barreira a mais na tela. Só o hash fica no código (o PIN não aparece aqui).
+/* PIN do Financeiro: uma barreira a mais na tela. Só o hash fica no config.js (o PIN não aparece lá).
    A proteção real dos dados continua sendo o login Google e o compartilhamento da planilha privada. */
-const FIN_PIN_HASH = 'c8102e188acfe39333e6af02fcc2f95d0c643e7a2172d23c804089f960417693';
-const finLiberado = () => sessionStorage.getItem('gestao-fin') === FIN_PIN_HASH.slice(0, 16);
-async function hashPin(pin){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('imw-engenho-fin:' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const FIN_PIN_HASH = DEMO ? '' : cfg('FIN_PIN_HASH');
+const finLiberado = () => !FIN_PIN_HASH || sessionStorage.getItem('gestao-fin') === FIN_PIN_HASH.slice(0, 16);
+async function hashPin(pin, sal = cfg('FIN_PIN_SAL')){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sal + ':' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 function telaPin(){
   app().innerHTML = cab('Relatório financeiro', 'Área protegida') + `<section class="gcard" style="max-width:420px;margin:24px auto;text-align:center">
     <h2 style="justify-content:center">Digite o PIN do Financeiro</h2><p class="note">Estes dados são sensíveis. O acesso fica liberado até você fechar o navegador ou tocar em Bloquear.</p>
-    <form id="pinF" style="display:grid;gap:12px;margin-top:10px"><input id="pinI" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN" style="font-size:26px;text-align:center;letter-spacing:.4em;min-height:56px;border:1px solid var(--line);border-radius:14px" autofocus>
+    <form id="pinF" style="display:grid;gap:12px;margin-top:10px"><input id="pinI" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="PIN" class="pin" autofocus>
     <p id="pinE" class="dn" style="margin:0;min-height:20px;font-size:14px" role="alert"></p><button class="btn pri" style="justify-content:center">Entrar</button></form></section>`;
   $('pinF').onsubmit = async e => { e.preventDefault(); const v = $('pinI').value.trim();
     if (await hashPin(v) === FIN_PIN_HASH){ sessionStorage.setItem('gestao-fin', FIN_PIN_HASH.slice(0, 16)); render(); }
@@ -1418,11 +1511,12 @@ app().addEventListener('click', async e => {
   const t = e.target;
   const mv = t.closest('[data-mv]');
   if (mv){ const n = +mv.dataset.mv; const d = new Date(st.y, st.m + n, 1); st.y = d.getFullYear(); st.m = d.getMonth(); return render(); }
+  if (st.v === 'g-louvor' && cliqueLouvor(t)) return;
   const nv = t.closest('[data-novo]');
-  if (nv) return ({ membro: () => formMembro(), amigo: () => formAmigo(), oracao: () => formOracao(), entrada: () => formFin(null, 'Entrada'), saida: () => formFin(null, 'Saída'), freq: () => formFreq(), trilha: () => formTrilha(), cuidado: () => formCuidado(), visita: () => formVisita() })[nv.dataset.novo]();
+  if (nv) return CRIAR[nv.dataset.novo]();
   const ed = t.closest('[data-ed]');
   if (ed){ const s = ed.dataset.ed, k = s.slice(0, s.indexOf(':')), r = acharA(s.slice(s.indexOf(':') + 1)); if (!r) return;
-    return ({ membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita })[k](r); }
+    return ({ membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita, lesc: formEscala, lmus: formMusica, lequ: formEquipe, lind: formInd, lavi: formAvisoLv })[k](r); }
   const acao = async (b, fn, msg) => { b.disabled = true; try { await fn(); if (msg) toast(msg); render(); } catch (er) { toast('Não salvou: ' + er.message); b.disabled = false; } };
   const cv = t.closest('[data-conv]'); if (cv){ const a = acharA(cv.dataset.conv); return acao(cv, () => salvar('trilha', null, { nome: a.nome, whats: a.whats, origem: 'Visitante', fase: FASES[0], sit: 'Convidado', inicio: fmtD(hoje) }), `${primeiro(a.nome)} entrou na trilha.`); }
   const ts = t.closest('[data-tsit]'); if (ts){ const r = acharA(ts.dataset.tsit); return acao(ts, () => salvar('trilha', r, { sit: ts.dataset.v }), `${primeiro(r.nome)}: ${ts.dataset.v.toLowerCase()}.`); }
@@ -1450,6 +1544,7 @@ app().addEventListener('change', async e => {
   try { await salvar('amigos', r, { sit: s.value }); toast(`${primeiro(r.nome)}: ${s.value.toLowerCase()}.`); telaAmigos(); } catch (er) { toast('Não salvou: ' + er.message); s.disabled = false; }
 });
 
+new MutationObserver(enxuga).observe(app(), { childList: true, subtree: true });
 addEventListener('hashchange', render);
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#g-painel');
 render();

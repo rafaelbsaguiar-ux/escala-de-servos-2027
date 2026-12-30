@@ -3,372 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Escala de servos 2027</title>
-<meta name="theme-color" content="#f8f5f1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Átrio App</title>
+<script src="/config.js"></script>
+<script src="/servo.js"></script>
+<meta name="theme-color" content="#f2f5fc">
+<meta name="application-name" content="Átrio">
+<meta name="apple-mobile-web-app-title" content="Átrio">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="/icone-atrio.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icone-atrio-180.png">
+<link rel="manifest" id="manifesto" href="/atrio.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light;--bg:#f8f5f1;--card:#fff;--soft:#fbf7f3;--pill:#f2ece5;--ink:#1a2238;--mute:#6b6f80;--line:#eee5dc;--pri:#1d2b53;--pri-s:#e8ecf6;--ok:#16a34a;--ok-s:#dcfce7;--qua:#1d2b53;--warn:#c2361a;--warn-s:#fff0eb;--hi:#ffe58a;--sh:0 1px 2px rgba(60,40,20,.04),0 8px 24px rgba(60,40,20,.06)}
-
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,h4{margin:0;line-height:1.15}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
-.app{max-width:1120px;margin:0 auto;padding:14px 14px 60px;display:grid;gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh)}
-.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
-.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
-.btn.zap{background:#16a34a;border-color:#16a34a;color:#fff}
-.chip{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:7px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip i{width:10px;height:10px;border-radius:50%;background:var(--c)}
-.chip.ar[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
-.chip.ar[aria-pressed=true] i{background:#fff}
-.sec{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:800}
-.sec svg{color:var(--pri)}
-.note{font-size:13.5px;color:var(--mute);margin:0}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.scroll{overflow-x:auto}
-svg{flex:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/atrio.css">
 </head>
 <body>
-<style>
-/* ---------- área do servo: login + menu lateral ---------- */
-#sSide,#sTop,#sVeu,#login,#voltaLogin{display:none}
-body.servo{padding-left:250px}
-body.servo #tiles,body.servo #trocar{display:none!important}
-body.servo #sSide{display:flex;position:fixed;inset:0 auto 0 0;width:250px;background:#1d2b53;color:#e8ecf6;flex-direction:column;padding:18px 12px;z-index:20;overflow-y:auto}
-#sSide .brand,#login .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;line-height:1.2}
-#sSide .brand{padding:4px 10px 18px;color:#fff}
-.brand small{display:block;font-weight:600;font-size:12.5px;opacity:.75}
-.logo{width:38px;height:38px;border-radius:12px;background:#2a5bd7;display:grid;place-items:center;flex:none;color:#fff}
-#sSide nav{display:grid;gap:2px}
-#sSide a,#sSide button{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 12px;border-radius:12px;color:#d5dbef;text-decoration:none;font-weight:600;font-size:15px;border:0;background:none;width:100%;text-align:left}
-#sSide a:hover,#sSide button:hover{background:rgba(255,255,255,.08);color:#fff}
-#sSide a[aria-current=page]{background:#fff;color:#1d2b53}
-#sSide .foot{margin-top:auto;display:grid;gap:2px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
-#sSide .eu{display:flex;align-items:center;gap:10px;padding:8px 12px;font-weight:700;color:#fff}
-#sSide .eu i{width:34px;height:34px;border-radius:50%;background:#2a5bd7;display:grid;place-items:center;font-style:normal;font-size:13px;flex:none}
-body.so-login{padding:0}
-body.so-login .app,body.so-login #sSide,body.so-login #sTop{display:none!important}
-body.so-login #login{display:grid;min-height:100vh;place-items:center;padding:20px 14px}
-#login .lgc{width:100%;max-width:440px;padding:26px 22px;display:grid;gap:16px}
-#login .brand{color:var(--ink);justify-content:center;text-align:left}
-#login .brand small{color:var(--mute);opacity:1}
-#lgBody .card{border:0;box-shadow:none;padding:0}
-#lgList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:46vh;overflow-y:auto;padding:2px}
-#lgList button{min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-weight:700;font-size:15px;text-align:left;padding:0 12px}
-#lgList button:hover{border-color:var(--pri)}
-body.publico{padding-left:0!important}
-body.publico #sSide,body.publico .bar,body.publico #status,body.publico #sTop{display:none!important}
-body.publico #voltaLogin{display:inline-flex;margin-bottom:4px}
-@media(max-width:900px){
-  body.servo{padding-left:0;padding-top:56px}
-  body.servo #sTop{display:flex;position:fixed;inset:0 0 auto 0;height:56px;background:#1d2b53;color:#fff;align-items:center;gap:8px;padding:0 8px;z-index:19}
-  #sTop button{min-width:44px;min-height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;border-radius:10px}
-  body.servo #sSide{transform:translateX(-102%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.3)}
-  body.servo #sSide.open{transform:none}
-  #sVeu.on{display:block;position:fixed;inset:0;background:rgba(8,12,30,.45);z-index:18}
-}
-</style>
-<div id="sTop"><button id="sMenu" aria-label="Abrir menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b id="sTit">Meu painel</b></div>
-<div id="sVeu"></div>
-<aside id="sSide" aria-label="Menu">
-  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.1C1 8.6 3 5 6.6 5c2 0 3.4 1 4.4 2.4C12 6 13.4 5 15.4 5 19 5 21 8.6 19.5 11.9 17.5 16.4 12 21 12 21z"/></svg></div><div>IMW Engenho<small>Escala de servos</small></div></div>
-  <nav>
-    <a href="#inicio" data-sv="inicio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Meu painel</a>
-    <a href="#mes" data-sv="mes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Escala do mês</a>
-    <a href="#programas" data-sv="programas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg>Trilha e cuidado</a>
-  </nav>
-  <div class="foot"><div class="eu"><i id="sAv">?</i><span id="sNome"></span></div><button id="sSair"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l-5-5 5-5M5 12h12"/></svg>Sair</button></div>
+<div class="topo so-cel" id="sTop"><span class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small data-igreja></small></span></span><button class="eu-b" id="sEuB" aria-label="Minha conta"></button></div>
+<aside class="side" id="sSide" aria-label="Menu">
+  <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small data-igreja></small></span></div>
+  <nav id="sNav"></nav>
+  <div class="foot"><div class="eu"><i class="av2" id="sAv">?</i><span id="sNome"></span></div><button data-sair-servo aria-label="Sair" title="Sair"></button></div>
 </aside>
-<section id="login" aria-label="Entrar"><div class="card lgc">
-  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.1C1 8.6 3 5 6.6 5c2 0 3.4 1 4.4 2.4C12 6 13.4 5 15.4 5 19 5 21 8.6 19.5 11.9 17.5 16.4 12 21 12 21z"/></svg></div><div>IMW Engenho<small>Escala de servos 2027</small></div></div>
-  <div id="lgBody"></div>
-  <p class="note" style="text-align:center"><a class="lk" href="#programas">Conheça a Trilha do Recomeço e o Núcleo de cuidado</a></p>
-</div></section>
+<nav class="tabs" id="sTabs" aria-label="Menu principal"></nav>
+<section id="login" aria-label="Entrar">
+  <div class="lg-m"><div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small data-igreja></small></span></div><div><h1>Sua escala e a vida da igreja num lugar só</h1><p>Veja quando você serve, quem serve com você e o que vem por aí.</p></div></div>
+  <div class="lgc"><div id="lgBody"></div>
+  <p class="note" data-rec="programas"><a href="#programas" data-prog-chamada></a></p></div>
+</section>
 <div class="app">
 
-<style>
-.bar{display:flex;align-items:center;gap:14px;padding:14px 16px}
-.av{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;background:var(--pri);flex:none}
-.who{flex:1}
-.who h1{font-size:20px;font-weight:800}
-.who p{margin:2px 0 0;color:var(--mute);font-size:15px}
-.adm-b{display:inline-block;background:var(--ok-s);color:var(--ok);font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;margin-right:8px}
-#modo{margin-top:4px}
-.tiles.vis{grid-template-columns:repeat(3,minmax(0,1fr))}
-.ro{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
-[hidden]{display:none!important}
-.who button{border:0;background:none;padding:0;color:var(--pri);font-weight:700;font-size:14px;min-height:28px}
-.mnav{display:flex;align-items:center;gap:4px;background:var(--soft);border-radius:14px;padding:4px}
-.mnav button{min-width:40px;min-height:40px;border:0;background:none;border-radius:10px;font-size:20px;font-weight:700}
-.mnav button:hover{background:var(--card)}
-.mnav b{min-width:84px;text-align:center;font-size:15px}
-.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-@media(max-width:620px){.tiles:not(.vis){grid-template-columns:repeat(3,minmax(0,1fr))}}
-.tile{display:grid;justify-items:center;gap:6px;padding:14px 6px;border-radius:18px;border:1px solid var(--line);background:var(--card);box-shadow:var(--sh);font-weight:700;font-size:14px;min-height:84px;align-content:center}
-.tile{color:var(--ink);text-decoration:none;text-align:center;line-height:1.2}
-.tile svg{color:var(--c)}
-.tile[aria-current=page]{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri) inset}
-#status{font-size:13px;color:var(--mute);margin:-6px 4px 0}
-@media(max-width:520px){.bar{flex-wrap:wrap}.mnav{width:100%;justify-content:space-between}.av{width:48px;height:48px}.tile{font-size:13px;padding:12px 4px}}
-</style>
-<header class="card bar">
-  <div class="av" id="av">?</div>
-  <div class="who"><h1 id="ola">Olá!</h1><p id="sub">Escolha seu nome para ver suas escalas</p><button id="trocar">Escolher meu nome</button><div id="modo" hidden><span class="adm-b">Admin</span><button id="sairAdm">Sair do modo admin</button></div></div>
-  <div class="mnav" aria-label="Mês"><button id="prev" aria-label="Mês anterior">‹</button><b id="mlab">Jan 2027</b><button id="next" aria-label="Próximo mês">›</button></div>
-</header>
-<nav class="tiles" id="tiles" aria-label="Seções">
-  <a class="tile" href="#inicio" data-v="inicio" style="--c:#1d2b53"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Meu painel</a>
-  <a class="tile" href="#mes" data-v="mes" style="--c:#0e8a8c"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Escala do mês</a>
-  <a class="tile" href="#programas" data-v="programas" style="--c:#7c4dc4"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/></svg>Trilha e cuidado</a>
-  <a class="tile" href="#enviar" data-v="enviar" data-adm style="--c:#16a34a"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>Enviar</a>
-  <a class="tile" id="planilha" href="#" target="_blank" rel="noopener" data-adm style="--c:#1d2b53"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>Editar planilha</a>
+<header class="gh" id="topoEsc"><h1><span id="ola"></span><small id="sub"></small></h1><button class="lk" id="trocar"></button><div class="mnv" aria-label="Mês"><button id="prev" aria-label="Mês anterior">‹</button><b id="mlab"></b><button id="next" aria-label="Próximo mês">›</button></div></header>
+<nav class="seg" id="tiles" aria-label="Partes da escala" hidden>
+  <a href="#mes" data-v="mes">Escala<span class="so-pc">do mês</span></a><a href="#enviar" data-v="enviar"><span class="so-pc">Enviar no</span>WhatsApp</a><a href="#inicio" data-v="inicio">Por pessoa</a><a href="#programas" data-v="programas" data-rec="programas"><span data-prog-menu></span></a><a id="planilha" href="#" target="_blank" rel="noopener">Editar planilha ↗</a>
 </nav>
-<div id="status">Carregando a escala…</div>
 
 <!-- ============ MEU PAINEL ============ -->
-<style>
-.home{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:820px){.home{grid-template-columns:1fr}}
-.tl{list-style:none;margin:14px 0 0;padding:0 0 0 30px;position:relative;display:grid;gap:18px}
-.tl::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--line)}
-.tl>li{position:relative}
-.tl>li::before{content:"";position:absolute;left:-27px;top:5px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid #b8bfcd}
-.tl>li.nx::before{background:var(--pri);border-color:var(--pri-s);box-shadow:0 0 0 3px var(--pri-s)}
-.tl .when{font-size:14px;font-weight:800;color:var(--mute);letter-spacing:.02em;margin-bottom:8px}
-.tl>li.nx .when{color:var(--pri)}
-.sv{padding:16px 18px}
-.tl>li.past .sv{opacity:.62}
-.svh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
-.svh h3{font-size:20px;font-weight:800}
-.svh h3 small{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-top:2px}
-.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.pl{display:inline-flex;align-items:center;gap:6px;background:var(--pill);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:800;letter-spacing:.02em}
-.pl.ok{background:var(--ok-s);color:var(--ok)}
-.pl.tr{background:var(--pri-s);color:var(--pri)}
-.acts{display:flex;gap:8px}
-.ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;border:1px solid var(--line);background:var(--card)}
-.ic.ok{border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:var(--ok-s);color:var(--ok)}
-.ic.tr{border-color:color-mix(in srgb,var(--pri) 30%,transparent);background:var(--pri-s);color:var(--pri)}
-.ic[aria-pressed=true].ok{background:var(--ok);color:#fff}
-.ic[aria-pressed=true].tr{background:var(--pri);color:#fff}
-.with{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;color:var(--mute);font-size:15px}
-.empty{padding:22px;text-align:center;color:var(--mute)}
-.prof{overflow:hidden}
-.prof .sec{padding:16px 18px;border-bottom:1px solid var(--line);font-size:16px;letter-spacing:.03em;text-transform:uppercase;color:var(--mute)}
-.pb{padding:14px 18px 18px;display:grid;gap:16px}
-.pb h4{font-size:13px;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
-.mins{display:flex;gap:8px;flex-wrap:wrap}
-.mins span{background:color-mix(in srgb,var(--c) 12%,var(--card));color:var(--c);border-radius:12px;padding:8px 14px;font-weight:700}
-.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:17px}
-.sw:last-child{border-bottom:0}
-.tg{appearance:none;width:56px;height:32px;border-radius:99px;background:var(--pill);position:relative;cursor:pointer;flex:none;margin:0;transition:background .15s}
-.tg::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
-.tg:checked{background:var(--ok)}.tg:checked::after{transform:translateX(24px)}
-.folgas{display:flex;gap:6px;flex-wrap:wrap}
-.folgas button{min-width:62px;min-height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
-.folgas button[aria-pressed=true]{background:var(--warn-s);border-color:var(--warn);color:var(--warn);text-decoration:line-through}
-.pick{display:grid;gap:14px;padding:22px}
-.pick h2{font-size:24px}
-.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.names button{min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--soft);font-weight:700;text-align:left;padding:0 14px}
-.find{width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
-</style>
 <main id="v-inicio" hidden></main>
 
 <!-- ============ ESCALA DO MÊS ============ -->
-<style>
-.mhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.list{display:grid;gap:12px;margin-top:14px}
-.cu{display:grid;grid-template-columns:92px minmax(0,1fr);overflow:hidden}
-.dt{background:var(--dc);color:#fff;display:grid;place-content:center;text-align:center;padding:12px 4px}
-.dt b{font-size:40px;font-weight:900;line-height:1}
-.dt span{font-size:13px;font-weight:800;letter-spacing:.06em;margin-top:4px}
-.cb{padding:14px 16px}
-.ct{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.ct h3{font-size:19px;font-weight:800}
-.nx2{background:var(--pri-s);color:var(--pri);font-size:12.5px;font-weight:800;border-radius:99px;padding:3px 10px}
-.main2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
-.blk{border-radius:14px;padding:10px 12px;background:color-mix(in srgb,var(--c) 8%,var(--card));border:1px solid color-mix(in srgb,var(--c) 20%,transparent)}
-.blk h4{font-size:12.5px;font-weight:800;color:var(--c);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;align-items:baseline}
-.kv dt{font-size:13px;color:var(--mute)}
-.kv dd{margin:0;font-weight:700;font-size:16.5px}
-.kv dd.full{grid-column:1/-1}
-.kv dd.na{color:var(--mute);font-weight:500;font-style:italic}
-mark{background:var(--hi);color:inherit;border-radius:5px;padding:0 3px}
-.cf{color:var(--warn);text-decoration:underline wavy;text-underline-offset:4px}
-details.more{margin-top:10px}
-details.more summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--pri);min-height:36px;display:flex;align-items:center}
-.others{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:6px}
-@media(max-width:520px){.cu{grid-template-columns:1fr}.dt{display:flex;gap:10px;align-items:baseline;justify-content:flex-start;padding:10px 16px}.dt b{font-size:30px}}
-</style>
 <main id="v-mes" hidden>
   <div class="mhead">
-    <h2 class="sec"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span id="mtit">Escala de janeiro</span></h2>
-    <div class="row" id="dias">
+    <input class="find" id="busca" type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa" autocomplete="off">
+    <div class="row chips" id="dias" role="group" aria-label="Dias">
       <button class="chip" data-d="todos" aria-pressed="true">Todos</button>
       <button class="chip" data-d="dom" aria-pressed="false">Domingos</button>
-      <button class="chip" data-d="qua" aria-pressed="false">Quartas</button>
+      <button class="chip" data-d="qua" aria-pressed="false" data-meio></button>
     </div>
   </div>
-  <input class="find" id="busca" type="search" placeholder="Buscar pessoa" aria-label="Buscar pessoa" autocomplete="off" style="margin-top:12px">
   <div class="list" id="mlist"></div>
 </main>
 
 <!-- ============ TRILHA E CUIDADO (público) ============ -->
-<style>
-.prg{display:grid;gap:16px}
-.prg-h{padding:22px;display:grid;gap:8px;background:var(--pri);color:#fff;border-color:var(--pri)}
-.prg-h h2{font-size:24px;font-weight:800}
-.prg-h p{margin:0;color:#d5dbef;font-size:15.5px}
-.prg-h.cu{background:#0e8a8c;border-color:#0e8a8c}
-.prg-h.cu p{color:#e2f5f5}
-.etp{list-style:none;margin:0;padding:0 0 0 34px;display:grid;gap:12px;position:relative}
-.etp::before{content:"";position:absolute;left:13px;top:14px;bottom:14px;width:2px;background:var(--line)}
-.etp>li{position:relative}
-.etp .nb{position:absolute;left:-34px;top:16px;width:28px;height:28px;border-radius:50%;background:var(--pri);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center}
-.etp .card{padding:16px 18px;display:grid;gap:6px}
-.etp h3{font-size:18px;font-weight:800}
-.etp p{margin:0;font-size:15px}
-.etp .info{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
-.etp .info b{color:var(--ink)}
-.etp .breve{color:var(--mute);font-style:italic}
-</style>
 <main id="v-programas" hidden><a id="voltaLogin" class="btn" href="#inicio">‹ Entrar na escala</a><div class="prg" id="prg"></div></main>
 
+<main id="v-servo" hidden></main>
+
 <!-- ============ ENVIAR ============ -->
-<style>
-.exp{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:820px){.exp{grid-template-columns:1fr}}
-.ctl{padding:18px;display:grid;gap:18px}
-.ctl h5{margin:0 0 8px;font-size:13px;font-weight:800;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.fmt{display:grid;gap:8px}
-.fmt button{text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);min-height:44px}
-.fmt button b{display:block;font-size:15px}
-.fmt button span{font-size:13px;color:var(--mute)}
-.fmt button[aria-pressed=true]{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri) inset}
-.dates{display:flex;flex-wrap:wrap;gap:6px}
-.dates .chip{min-width:66px;justify-content:center;padding:0 10px}
-.dates .chip.dom[aria-pressed=true]{background:#2a5bd7;border-color:#2a5bd7;color:#fff}
-.dates .chip.qua[aria-pressed=true]{background:var(--qua);border-color:var(--qua);color:#fff}
-.lk{border:0;background:none;color:var(--pri);font-weight:700;font-size:13.5px;padding:4px 0;margin-right:12px;min-height:32px}
-.pv{padding:16px;display:grid;gap:12px}
-.pv textarea{width:100%;min-height:440px;border-radius:14px;border:1px solid var(--line);background:var(--soft);padding:14px;font:15px/1.5 Inter,sans-serif;resize:vertical}
-.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px}
-.gal.one{grid-template-columns:minmax(0,560px)}
-.gal figure{margin:0;background:var(--soft);border-radius:16px;padding:8px;display:grid;gap:8px}
-.gal img{width:100%;border-radius:10px;display:block}
-.gal figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13.5px;font-weight:700}
-.gal figcaption .btn{min-height:38px;padding:0 12px;font-size:14px}
-</style>
 <main id="v-enviar" hidden>
   <div class="exp">
     <div class="card ctl">
       <div>
         <h5>Formato</h5>
         <div class="fmt" id="eFmt">
-          <button data-f="resumo" aria-pressed="true"><b>Resumo do mês</b><span>Tabela por data, pronta para o WhatsApp</span></button>
+          <button data-f="quadro" aria-pressed="true"><b>Quadro do mês</b><span>O mês inteiro numa imagem só, em tela cheia (1080 × 1920)</span></button>
+          <button data-f="resumo" aria-pressed="false"><b>Resumo em cartões</b><span>Formato 4:5, em 1 ou 2 imagens</span></button>
           <button data-f="texto" aria-pressed="false"><b>Mensagem de texto</b><span>Copiar ou abrir direto no WhatsApp</span></button>
           <button data-f="cartao" aria-pressed="false"><b>Cartão por culto</b><span>Uma imagem grande por data, para lembrar na véspera</span></button>
-          <button data-f="quadro" aria-pressed="false"><b>Quadro do mês</b><span>Funções nas linhas, datas nas colunas</span></button>
         </div>
       </div>
-      <div>
+      <details id="eAj"><summary>Escolher áreas e cultos</summary><div>
         <h5>Áreas</h5>
         <div><button class="lk" data-asel="pd">Pregação e diaconia</button><button class="lk" data-asel="todas">Todas</button><button class="lk" data-asel="nenhuma">Limpar</button></div>
         <div class="row" id="eAreas"></div>
       </div>
       <div>
         <h5>Cultos</h5>
-        <div><button class="lk" data-sel="todos">Todos</button><button class="lk" data-sel="dom">Domingos</button><button class="lk" data-sel="qua">Quartas</button><button class="lk" data-sel="nenhum">Limpar</button></div>
+        <div><button class="lk" data-sel="todos">Todos</button><button class="lk" data-sel="dom">Domingos</button><button class="lk" data-sel="qua" data-meio></button><button class="lk" data-sel="nenhum">Limpar</button></div>
         <div class="dates" id="eDates"></div>
       </div>
-      <p class="note" id="eHint"></p>
+      <p class="note" id="eHint"></p></details>
     </div>
     <div class="card pv" id="ePrev" aria-live="polite"></div>
   </div>
   <div class="card panel" style="margin-top:16px"><h3>Antes de enviar</h3><ul class="al" id="alerts"></ul></div>
 </main>
+<div id="status"></div>
 
 <!-- ============ MONTAR ============ -->
-<style>
-.adm{display:grid;gap:16px}
-.adm .top{padding:16px 18px;display:grid;gap:12px}
-.pillst{display:inline-block;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:800;background:var(--pill)}
-.pillst.ok{background:var(--ok-s);color:var(--ok)}
-table.mx{border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:18px;font-size:14px}
-.mx th,.mx td{border-bottom:1px solid var(--line);padding:4px}
-.mx thead th{position:sticky;top:0;background:var(--card);vertical-align:bottom;padding:10px 6px;text-align:left}
-.mx tbody th{position:sticky;left:0;background:var(--card);text-align:left;font-weight:500;color:var(--mute);white-space:nowrap;padding:4px 12px;z-index:1}
-.mx thead th:first-child{left:0;z-index:2}
-.mx tr.mh th{color:var(--c);font-weight:800;font-size:12.5px;padding-top:14px;text-transform:uppercase;letter-spacing:.04em}
-.mx input{width:134px;min-height:40px;border:1px solid transparent;border-radius:10px;background:var(--soft);padding:0 8px;font-size:16px}
-.mx input:hover{border-color:var(--line)}
-.mx input.bad{border-color:var(--warn);background:var(--warn-s)}
-.mx input.okc{box-shadow:inset 4px 0 0 var(--ok)}
-.mx input.trc{box-shadow:inset 4px 0 0 var(--pri)}
-.mx input.tpi{font-weight:700;background:none;border-color:var(--line)}
-.mx .d{font-weight:900;font-size:19px;color:#2a5bd7}
-.mx .d.qua{color:var(--qua)}
-.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
-.panel{padding:18px}
-.panel h3{font-size:19px;font-weight:800;margin-bottom:12px}
-.al{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.al li{padding:10px 12px;border-radius:12px;background:var(--warn-s);font-size:14.5px}
-.al li.soft{background:var(--soft)}
-.al li.blue{background:var(--pri-s)}
-.al b{display:block;font-size:12.5px;color:var(--warn)}
-.al li.soft b{color:var(--mute)}
-.al li.blue b{color:var(--pri)}
-.ok0{color:var(--mute);font-size:15px;margin:0}
-.ld{display:grid;gap:6px}
-.lr{display:grid;grid-template-columns:8.5em 1fr 2em;gap:8px;align-items:center;font-size:14px}
-.lr .tr{height:10px;border-radius:99px;background:var(--pill)}
-.lr .fl{height:100%;border-radius:99px;background:var(--pri)}
-.lr .fl.hot{background:var(--qua)}
-.lr em{font-style:normal;text-align:right;font-weight:800}
-.lr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.prog{height:12px;border-radius:99px;background:var(--pill);overflow:hidden;margin:6px 0 4px}
-.prog div{height:100%;background:var(--ok)}
-</style>
 
 
 </div>
 
-<style>
-dialog{border:0;border-radius:22px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--card);color:var(--ink)}
-dialog::backdrop{background:rgba(8,12,30,.55)}
-.x{min-height:44px;min-width:44px;border:0;background:none;font-size:28px;position:absolute;right:10px;top:10px}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
-#toast.on{opacity:1}
-</style>
 <dialog id="dNome" aria-labelledby="dNomeT"><div class="pick"><button class="x" id="xNome" aria-label="Fechar">×</button><h2 id="dNomeT">Quem é você?</h2><p class="note">Seu nome fica lembrado neste aparelho.</p><input class="find" id="fNome" type="search" placeholder="Digite para filtrar" aria-label="Filtrar nomes" autocomplete="off"><div class="names" id="lNome"></div></div></dialog>
+<dialog id="folha" aria-labelledby="folhaT"><button class="x" data-fecha-folha aria-label="Fechar">×</button><div class="fo" id="folhaC"></div></dialog>
 <div id="toast" role="status"></div>
 
 <script>
 {
 /* =========================================================
-   CONFIGURAÇÃO — troque só estas linhas se precisar
+   Este arquivo é IGUAL em todas as igrejas.
+   Tudo o que é de cada igreja (nome, cores, planilhas e o que
+   está ligado) fica no arquivo config.js.
    ========================================================= */
-const PLANILHA_ID = '1C4GcYM4_LNghtj40_dISIuWGUulFK2aor4KGVIoZo4Y';
-const ANO = 2027;
-/* ========================================================= */
+const VERSAO = '2026.12.30-5';
+/* Recursos que cada igreja liga ou desliga no config.js.
+   Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
+const RECURSOS = [
+  { id: 'frequencia', nome: 'Frequência dos cultos', desde: '2026.12.19' },
+  { id: 'amigos', nome: 'Amigos do coração (visitantes)', desde: '2026.12.19' },
+  { id: 'oracao', nome: 'Pedidos de oração', desde: '2026.12.19' },
+  { id: 'financeiro', nome: 'Financeiro', desde: '2026.12.19' },
+  { id: 'importar_imwplus', nome: 'Importar PDF do IMW Plus e ver dizimistas', desde: '2026.12.19' },
+  { id: 'agenda', nome: 'Agenda (Google Agenda)', desde: '2026.12.19' },
+  { id: 'trilha', nome: 'Trilha de discipulado', desde: '2026.12.19' },
+  { id: 'cuidado', nome: 'Núcleo de cuidado e visitas', desde: '2026.12.19' },
+  { id: 'programas', nome: 'Página pública de programas', desde: '2026.12.19' },
+  { id: 'louvor', nome: 'Louvor: escalas, repertório, cifras e equipe', desde: '2026.12.30' },
+  { id: 'servo_aniversariantes', nome: 'Servos veem os aniversariantes (nome, dia e mês)', desde: '2026.12.30' },
+  { id: 'servo_oracao', nome: 'Servos veem os pedidos de oração liberados', desde: '2026.12.30' },
+  { id: 'servo_agenda', nome: 'Servos veem a agenda', desde: '2026.12.30' }
+];
+const C = window.IGREJA || {};
+const DEMO = /[?&#]demo\b/i.test(location.href);
+const ligado = id => C.RECURSOS?.[id] === true;
+const PLANILHA_ID = String(C.PLANILHA_ESCALA || '').trim();
+const ANO = +C.ANO || new Date().getFullYear();
+const COR_MENU = C.COR_MENU || '#1d2b53', COR_DEST = C.COR_DESTAQUE || '#2b5cf0';
+document.title = `Átrio${C.NOME ? ' · ' + C.NOME : ''}`;
+document.documentElement.style.setProperty('--menu', COR_MENU);
+document.documentElement.style.setProperty('--dest', COR_DEST);
+/* cultos de meio de semana: o nome do botão acompanha os dias de culto da igreja */
+const MEIOS = (C.DIAS_DE_CULTO || [0, 3]).filter(d => d !== 0), MEIO = MEIOS[0] ?? 3;
+const PLURAL = ['Domingos','Segundas','Terças','Quartas','Quintas','Sextas','Sábados'];
+const MEIO_NOME = MEIOS.length === 1 ? PLURAL[MEIO] : 'Outros dias';
+const txt = (sel, t) => document.querySelectorAll(sel).forEach(e => { e.textContent = t; });
+txt('[data-igreja]', C.NOME || 'Minha igreja'); txt('[data-meio]', MEIO_NOME);
+const MENU_PROG = C.PROGRAMAS_MENU || 'Programas';
+txt('[data-prog-menu]', MENU_PROG); txt('[data-prog-chamada]', C.PROGRAMAS_CHAMADA || 'Conheça nossos programas');
+document.querySelectorAll('[data-rec]').forEach(e => { if (!ligado(e.dataset.rec)) e.remove(); });
+/* PIN da escala: cada pessoa cria o próprio PIN de 4 números no primeiro acesso.
+   Quem guarda o PIN (só o hash) é um Apps Script da conta da igreja. Deixe vazio para voltar ao modo "escolher o nome". */
+const PIN_URL = DEMO ? '' : String(C.PIN_URL || '').trim();
+if (C.LOGO){ const im = new Image(); im.src = C.LOGO; im.alt = C.NOME || ''; im.style.cssText = 'max-height:64px;max-width:180px;object-fit:contain'; document.querySelector('.lgc').prepend(im); }
+const VS = { louvor: ['louvor', 'Louvor'], aniversarios: ['servo_aniversariantes', 'Aniversariantes'], oracao: ['servo_oracao', 'Pedidos de oração'], agenda: ['servo_agenda', 'Agenda'] };
+const podeServo = v => !!VS[v] && !ADMIN && ligado(VS[v][0]) && (DEMO || !!PIN_URL);
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MES3 = ['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
 const DIA = ['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
 const DIAF = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
-const COR = { 0: '#2a5bd7', 1: '#5a6478', 2: '#5a6478', 3: '#1d2b53', 4: '#5a6478', 5: '#5a6478', 6: '#5a6478' };
-const CORES = { 'pregacao': '#2a5bd7', 'oferta': '#15803d', 'diaconia': '#0e8a8c', 'intercessao': '#7c4dc4', 'recepcao': '#a16207', 'start kids': '#d93f78', 'midia e som': '#5a6478', 'louvor': '#4f46e5' };
+const COR = { 0: COR_DEST, 1: '#5a6478', 2: '#5a6478', 3: '#5a6478', 4: '#5a6478', 5: '#5a6478', 6: '#5a6478' };
+COR[MEIO] = COR_MENU;
+const CORES = { 'pregacao': '#2b5cf0', 'oferta': '#15803d', 'diaconia': '#0e8a8c', 'intercessao': '#7c4dc4', 'recepcao': '#a16207', 'start kids': '#d93f78', 'midia e som': '#5a6478', 'louvor': '#4f46e5' };
 const EXTRA = ['#0f766e', '#9333ea', '#b45309', '#be123c', '#0369a1'];
 
 const $ = id => document.getElementById(id);
@@ -379,17 +167,42 @@ const TIT = /^(pb|pr|pra|asp|miss|dc|dca|ev|diac)\.?\s+/i;
 const base = s => fold(s).replace(TIT,'').replace(/\.$/,'').replace(/\s+/g,' ');
 const semTit = s => String(s).replace(TIT,'');
 const iniciais = n => semTit(n).split(' ').filter(Boolean).slice(0,2).map(p => p[0]).join('').toUpperCase() || '?';
-const ICON = {
-  user: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c1-4 4-6 7-6s6 2 7 6M16 11l2 2 4-4"/></svg>',
-  cal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2.5 2.5L16 13"/></svg>'
+const I = p => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  casa: I('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10M10 20v-5a2 2 0 0 1 4 0v5"/>'),
+  busca: I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>'),
+  grade: I('<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>'),
+  chave: I('<circle cx="8" cy="15" r="4.5"/><path d="m11.3 11.7 8.2-8.2M16 7l3 3"/>'),
+  cadeado: I('<rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  enviar: I('<path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z"/>'),
+  painel: I('<rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/>'),
+  escala: I('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  membros: I('<circle cx="9" cy="8" r="4"/><path d="M2 21c1-4 4-6 7-6s6 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M22 21c-.6-2.6-2-4.4-4-5.3"/>'),
+  bolo: I('<path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 .5M12 11V7M12 4.5V4"/>'),
+  coracao: I('<path d="M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>'),
+  oracao: I('<path d="M12 3v6M9 6h6"/><path d="M5 21v-6a7 7 0 0 1 14 0v6z"/>'),
+  fin: I('<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>'),
+  agenda: I('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 18h2"/>'),
+  config: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  zap: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.3-.5 0-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.2z"/></svg>',
+  mais: I('<path d="M12 5v14M5 12h14"/>'),
+  sair: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
+  planilha: I('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/>'),
+  menu: I('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+  print: I('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'),
+  freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
+  louvor: I('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+  trilha: I('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"/>'),
+  cuidado: I('<path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8L14.4 13"/><path d="m2 15 6 6"/>'),
+  ext: I('<path d="M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
 };
 let ADMIN = /[?&#]admin(\b|=|$)/i.test(location.href) || /\/admin\/?$/i.test(location.pathname);
 try { if (ADMIN) localStorage.setItem('escala-admin', '1'); else ADMIN = localStorage.getItem('escala-admin') === '1'; } catch {}
-const LS = 'escala' + ANO;
+const LS = 'escala' + ANO + (DEMO ? '-demo' : '');
 let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(LS+'-prefs')) || {}; } catch {}
 const hoje0 = new Date(); hoje0.setHours(0,0,0,0);
-const state = { v: 'inicio', m: hoje0.getFullYear() === ANO ? hoje0.getMonth() : 0, dia: 'todos', busca: '', eu: prefs.eu || '' };
-const savePrefs = () => { try { localStorage.setItem(LS+'-prefs', JSON.stringify({ eu: state.eu })); } catch {} };
+const state = { v: 'inicio', m: hoje0.getFullYear() === ANO ? hoje0.getMonth() : 0, dia: 'todos', busca: '', eu: prefs.eu || '', chave: prefs.chave || '' };
+const savePrefs = () => { try { localStorage.setItem(LS+'-prefs', JSON.stringify({ eu: state.eu, chave: state.chave })); } catch {} };
 
 /* ---------- leitura da planilha ---------- */
 const dados = new Map();
@@ -409,7 +222,20 @@ function csv(t){
   if (cur || row.length){ row.push(cur); rows.push(row); }
   return rows;
 }
+/* ?demo: escala fictícia, para mostrar o sistema sem planilha nenhuma */
+function abaDemo(aba){
+  const P = ['Ana Paula','Bruno','Carla','Diego','Elaine','Fábio','Gabriela','Henrique'];
+  if (aba === 'Pessoas') return [['Nome'], ...P.map(n => [n])];
+  if (aba === 'Programas') return [['Programa','Etapa','Ordem','Descrição'], ['Programa de exemplo','','0','Aqui entra a apresentação do programa da igreja.'], ['Programa de exemplo','Primeiro encontro','1','Um encontro para quem está chegando.']];
+  const m = MESES.indexOf(aba), ds = []; if (m < 0) return [];
+  for (let d = new Date(ANO, m, 1); d.getMonth() === m; d.setDate(d.getDate() + 1)) if ((C.DIAS_DE_CULTO || [0, 3]).includes(d.getDay())) ds.push(new Date(d));
+  const F = [['Pregação','Pregador(a)'],['Oferta',''],['Diaconia','Responsável'],['','Diácono(a)'],['Recepção','Recepção'],['Mídia e som','Projeção'],['Louvor','Ministro(a)']];
+  return [['','Dia',...ds.map(d => DIAF[d.getDay()])], ['','Data',...ds.map(d => `${pad(d.getDate())}/${pad(m+1)}`)], ['','Culto',...ds.map(d => d.getDay() ? 'Culto de ensino' : 'Celebração')],
+    ...F.map((f, i) => [...f, ...ds.map((d, k) => P[(i + k * 3 + m) % P.length])])];
+}
 async function lerAba(aba){
+  if (DEMO) return abaDemo(aba);
+  if (!PLANILHA_ID) throw new Error('semcfg');
   const r = await fetch(urlAba(aba), { cache: 'no-store' });
   const t = await r.text();
   if (!r.ok || /^\s*</.test(t)) throw new Error('privada');
@@ -447,12 +273,9 @@ async function carregaMes(m, force){
   } catch (e) {
     let c = null; try { c = JSON.parse(localStorage.getItem(`${LS}-m${m}`)); } catch {}
     if (c){ c.cultos.forEach(cu => cu.data = new Date(cu.data)); dados.set(m, c); erro = 'offline'; }
-    else erro = e.message === 'privada' ? 'privada' : 'rede';
+    else erro = ['privada','semcfg'].includes(e.message) ? e.message : 'rede';
   }
 }
-/* PIN da escala: cada pessoa cria o próprio PIN de 4 números no primeiro acesso.
-   Quem guarda o PIN (só o hash) é um Apps Script da conta da igreja. Deixe vazio para voltar ao modo "escolher o nome". */
-const PIN_URL = 'https://script.google.com/macros/s/AKfycbxBfXY0K5aBpN4iC3dWRFy4NOi1w9iI46nCfyvkl6c14AQE2f9BikjlATC9RQoaDA3M/exec';
 async function carregaPessoas(){
   try { pessoas = (await lerAba('Pessoas')).slice(1).map(r => String(r[0]||'').trim()).filter(Boolean); } catch {}
 }
@@ -460,9 +283,9 @@ async function pinApi(q){
   const r = await fetch(PIN_URL, { method: 'POST', body: JSON.stringify(q) });
   if (!r.ok) throw new Error('rede'); return r.json();
 }
-let pinPend = null; // { nome, tem, etapa: 'carregando'|'entrar'|'criar' }
-async function iniciarPin(nome){
-  pinPend = { nome, etapa: 'carregando' }; state.v = 'inicio'; location.hash = 'inicio'; render();
+let pinVolta = '', pinPend = null; // { nome, tem, etapa: 'carregando'|'entrar'|'criar' }
+async function iniciarPin(nome, volta = ''){
+  pinVolta = volta; pinPend = { nome, etapa: 'carregando' }; state.v = 'inicio'; location.hash = 'inicio'; render();
   try { const r = await pinApi({ acao: 'status', nome }); if (r.erro) throw new Error(r.erro); pinPend = { nome, etapa: r.temPin ? 'entrar' : 'criar' }; }
   catch (e) { pinPend = { nome, etapa: 'erro', msg: e.message === 'rede' || e.name === 'TypeError' ? 'Sem conexão agora. Tente de novo em instantes.' : e.message }; }
   render();
@@ -472,10 +295,10 @@ function cardPin(){
   if (p.etapa === 'carregando') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">Um instante…</p></div>`;
   if (p.etapa === 'erro') return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${esc(p.msg)}</p><button class="btn pri" data-pin-de-novo>Tentar de novo</button><button class="lk" data-pin-sair>Não sou eu</button></div>`;
   const criar = p.etapa === 'criar';
-  const campo = (id, rot) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="${rot}" placeholder="${rot}" style="font-size:24px;letter-spacing:.5em;text-align:center;min-height:54px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)">`;
+  const campo = (id, rot) => `<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="${rot}" placeholder="${rot}" class="pin">`;
   return `<div class="card pick"><h2>Olá, ${nm}!</h2><p class="note">${criar ? 'Primeiro acesso: crie um PIN de 4 números. Você vai usar se trocar de celular.' : 'Digite seu PIN de 4 números.'}</p>
     <form id="pinF" style="display:grid;gap:10px;width:100%;max-width:300px;margin:0 auto">${campo('pin1', criar ? 'Novo PIN' : 'PIN')}${criar ? campo('pin2', 'Repita o PIN') : ''}
-    <p id="pinE" class="note" role="alert" style="margin:0;min-height:18px;color:#b3261e"></p><button class="btn pri">${criar ? 'Criar PIN e entrar' : 'Entrar'}</button></form>
+    <p id="pinE" class="note" role="alert" style="margin:0;min-height:18px;color:var(--warn)"></p><button class="btn pri">${criar ? 'Criar PIN e entrar' : 'Entrar'}</button></form>
     <p class="note">${criar ? '' : 'Esqueceu? Peça para a liderança zerar seu PIN. '}<button class="lk" data-pin-sair>Não sou ${nm}</button></p></div>`;
 }
 function ligaPin(){
@@ -486,7 +309,7 @@ function ligaPin(){
     if (a !== b){ er.textContent = 'Os dois PINs não são iguais.'; return; }
     bt.disabled = true; bt.textContent = 'Conferindo…'; er.textContent = '';
     try { const r = await pinApi({ acao: p.etapa === 'criar' ? 'criar' : 'entrar', nome: p.nome, pin: a });
-      if (r.ok){ state.eu = r.nome || p.nome; savePrefs(); pinPend = null; render(); return; }
+      if (r.ok){ state.eu = r.nome || p.nome; state.chave = r.chave || ''; savePrefs(); pinPend = null; window.SERVO?.esqueceErros(); if (pinVolta) location.hash = pinVolta; render(); return; }
       if (r.temPin === false){ pinPend.etapa = 'criar'; render(); return; }
       er.textContent = r.erro || 'Não deu certo.'; }
     catch { er.textContent = 'Sem conexão agora. Tente de novo.'; }
@@ -532,30 +355,43 @@ function meusServicos(nome, list){
   return out;
 }
 
+/* ---------- menu do servo ---------- */
+const NAV_S = [['inicio', 'Início', IC.casa], ['mes', 'Escala do mês', IC.escala, 'Escala'], ['louvor', 'Louvor', IC.louvor], ['agenda', 'Agenda', IC.agenda], ['aniversarios', 'Aniversariantes', IC.bolo], ['oracao', 'Pedidos de oração', IC.oracao], ['programas', MENU_PROG, IC.trilha]]
+  .filter(n => VS[n[0]] ? podeServo(n[0]) : n[0] !== 'programas' || ligado('programas'));
+const TAB_S = NAV_S.length > 5 ? 4 : NAV_S.length;
+/* janela que sobe de baixo no celular: menu completo, busca e "novo" */
+function folha(titulo, corpo){ $('folhaC').innerHTML = `<h2 id="folhaT">${titulo}</h2>${corpo}`; if (!$('folha').open) $('folha').showModal(); }
+$('folha').addEventListener('click', e => { if (e.target === $('folha') || e.target.closest('[data-fecha-folha],a')) $('folha').close(); });
+const grade = l => `<div class="gr">${l.map(([h, t, ic]) => `<a href="#${h}"${location.hash.slice(1) === h ? ' aria-current="page"' : ''}><i>${ic}</i>${esc(t)}</a>`).join('')}</div>`;
+if (!ADMIN){
+  $('sNav').innerHTML = NAV_S.map(([h, t, ic]) => `<a href="#${h}" data-sv="${h}">${ic}${esc(t)}</a>`).join('');
+  $('sTabs').innerHTML = NAV_S.slice(0, TAB_S).map(([h, t, ic, c]) => `<a href="#${h}" data-sv="${h}">${ic}${esc(c || t)}</a>`).join('') + (NAV_S.length > 5 ? `<button data-sv-mais>${IC.grade}Mais</button>` : '');
+  document.querySelector('[data-sair-servo]').innerHTML = IC.sair;
+} else for (const id of ['sTop', 'sSide', 'sTabs']) $(id).remove();
+const maisServo = () => folha('Menu', grade(NAV_S) + `<div class="fl"><button data-sair-servo>${IC.sair}Sair (${esc(semTit(state.eu))})</button></div>`);
+
 /* ---------- topo ---------- */
 function renderTopo(){
-  const eu = state.eu;
-  $('av').textContent = eu ? iniciais(eu) : '?';
-  $('ola').textContent = eu ? semTit(eu) : 'Olá!';
-  const n = eu ? meusServicos(eu, cultosDoMes(state.m)).length : 0;
-  $('sub').textContent = eu ? (n ? `${n} ${n>1?'escalas':'escala'} em ${MESES[state.m].toLowerCase()}` : `Sem escala em ${MESES[state.m].toLowerCase()}`) : 'Escolha seu nome para ver suas escalas';
-  $('trocar').textContent = eu ? 'Não é você? Trocar' : 'Escolher meu nome';
-  $('mlab').textContent = `${MESES[state.m].slice(0,3)} ${ANO}`;
-  $('prev').disabled = state.m === 0; $('next').disabled = state.m === 11;
+  const eu = state.eu, mes = MESES[state.m].toLowerCase(), n = eu ? meusServicos(eu, cultosDoMes(state.m)).length : 0;
   if (!ADMIN && state.v === 'enviar'){ state.v = 'inicio'; history.replaceState(null, '', '#inicio'); }
-  for (const t of document.querySelectorAll('.tile')){
-    t.hidden = !ADMIN && t.dataset.adm !== undefined;
-    if (t.dataset.v === state.v) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current');
-  }
-  $('tiles').classList.toggle('vis', !ADMIN);
-  $('modo').hidden = !ADMIN;
+  const ini = state.v === 'inicio';
+  $('ola').textContent = ADMIN ? 'Escalas' : state.v === 'mes' ? 'Escala do mês' : `Olá, ${semTit(eu).split(' ')[0]}`;
+  $('sub').textContent = ini && eu ? (n ? `${ADMIN ? semTit(eu) + ': ' : 'Você serve '}${n} ${n > 1 ? 'vezes' : 'vez'} em ${mes}` : `Sem escala em ${mes}`) : `${MESES[state.m]} de ${ANO}`;
+  $('trocar').hidden = !(ADMIN && ini); $('trocar').textContent = eu ? 'Ver outra pessoa' : 'Escolher pessoa';
+  $('mlab').textContent = `${MESES[state.m]}`;
+  $('prev').disabled = state.m === 0; $('next').disabled = state.m === 11;
+  $('tiles').hidden = !ADMIN; document.body.dataset.tela = state.v; document.body.classList.toggle('interna', ADMIN || state.v !== 'inicio');
+  for (const t of $('tiles').children) t.dataset.v === state.v ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current');
   for (const v of ['inicio','mes','enviar','programas']) $('v-'+v).hidden = v !== state.v;
-  $('status').innerHTML = erro === 'privada' ? 'A planilha ainda não está liberada para leitura por link.'
+  const esc1 = ['inicio','mes','enviar'].includes(state.v);
+  $('v-servo').hidden = !VS[state.v]; $('topoEsc').hidden = !esc1 && !ADMIN; $('status').hidden = !esc1;
+  $('status').innerHTML = DEMO ? 'Demonstração com nomes fictícios.' : erro === 'semcfg' ? 'Este site ainda não foi configurado.' : erro === 'privada' ? 'A planilha ainda não está liberada para leitura por link.'
     : erro === 'rede' ? 'Sem conexão com a planilha. Tente de novo em instantes.'
     : erro === 'offline' ? 'Sem conexão: mostrando a última versão salva neste aparelho.'
-    : `Atualizado a partir da planilha · <button class="lk" id="reload">Atualizar agora</button>`;
+    : `Dados da planilha da escala. <button class="lk" id="reload">Atualizar agora</button>`;
 }
 function avisoErro(){
+  if (erro === 'semcfg') return `<div class="card pick"><h2>Site ainda não configurado</h2><p class="note">Falta informar a planilha da escala no arquivo config.js.</p><a class="btn pri" href="/admin#g-config">Configurar</a></div>`;
   if (erro === 'privada') return `<div class="card pick"><h2>Escala ainda indisponível</h2><p class="note">A planilha precisa estar compartilhada como “Qualquer pessoa com o link: Leitor”. Peça para a liderança liberar.</p></div>`;
   if (erro === 'rede') return `<div class="card pick"><h2>Sem conexão</h2><p class="note">Não consegui ler a escala agora. Verifique a internet e toque em “Atualizar”.</p><button class="btn pri" data-reload>Atualizar</button></div>`;
   return '';
@@ -570,27 +406,26 @@ function renderInicio(){
     box.innerHTML = `<div class="card pick"><h2>Bem-vindo à escala</h2><p class="note">Escolha seu nome para ver seus dias e quem serve com você.</p><button class="btn pri" data-pick>Escolher meu nome</button><p class="note">Só quer ver a escala completa? Toque em “Escala do mês”.</p></div>`;
     return;
   }
-  const list = cultosDoMes(state.m), meus = meusServicos(eu, list);
-  const prox = meus.find(s => s.cu.data >= hoje0);
-  const items = meus.map(s => {
-    const past = s.cu.data < hoje0;
-    return `<li class="${past ? 'past' : ''} ${s === prox ? 'nx' : ''}"><div class="when">${pad(s.cu.d)} ${MES3[s.cu.m]} · ${DIAF[s.cu.w].toUpperCase()}${s === prox ? ' · PRÓXIMO' : ''}</div>
-      <div class="card sv"><div class="svh"><h3>${esc(s.a.nome)}${s.lab ? `<small>${esc(s.lab)}</small>` : ''}</h3></div>
-      <div class="pills"><span class="pl">${esc(s.cu.tipo.toUpperCase())}</span></div>
-      <div class="with">${s.col.length ? 'Com ' + s.col.map(esc).join(', ') : 'Só você nesta área'}</div></div></li>`;
-  }).join('');
-  const mins = [...new Set(meus.map(s => s.a.id))];
-  box.innerHTML = `<div class="home">
-    <section><h2 class="sec">${ICON.cal} Minhas escalas do mês</h2>${meus.length ? `<ul class="tl">${items}</ul>` : `<div class="card empty" style="margin-top:14px">Você não está escalado(a) em ${MESES[state.m].toLowerCase()}.</div>`}</section>
-    <section class="card prof"><h2 class="sec">${ICON.user} Meu serviço</h2><div class="pb">
-      <div><h4>Ministérios neste mês</h4><div class="mins">${mins.length ? mins.map(id => `<span style="--c:${MINM[id].cor}">${esc(MINM[id].nome)}</span>`).join('') : '<span style="--c:var(--mute)">Nenhum</span>'}</div></div>
-      <div><h4>${MESES[state.m]}</h4><p class="ro">${meus.length} ${meus.length === 1 ? 'escala' : 'escalas'} neste mês. Se não puder servir em alguma data, avise a liderança o quanto antes.</p></div>
-    </div></section></div>`;
+  const list = cultosDoMes(state.m), meus = meusServicos(eu, list), mes = MESES[state.m].toLowerCase();
+  const prox = meus.find(s => s.cu.data >= hoje0), com = s => s.col.length ? 'Com ' + s.col.map(esc).join(', ') : '';
+  const falta = d => { const n = Math.round((d - hoje0) / 864e5); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`; };
+  const capa = prox ? `<section class="capa"><div class="hd"><span class="hdt"><b>${pad(prox.cu.d)}</b>${MES3[prox.cu.m]}</span><div><small>Sua próxima escala, ${falta(prox.cu.data)}</small><h2>${esc(prox.a.nome)}</h2></div></div>
+      <p>${DIAF[prox.cu.w]}, ${esc(prox.cu.tipo)}${prox.lab ? ` · ${esc(prox.lab)}` : ''}${com(prox) ? `<br>${com(prox)}` : ''}</p><div class="hf"><a href="#mes">Ver a escala completa</a></div></section>`
+    : `<section class="capa"><div><small>${MESES[state.m]}</small><h2>${meus.length ? 'Você já serviu em todas as suas datas' : 'Você não está na escala deste mês'}</h2></div><p>${meus.length ? 'Obrigado por servir!' : 'Veja o mês seguinte ou a escala completa.'}</p><div class="hf"><a href="#mes">Ver a escala completa</a></div></section>`;
+  const itens = meus.map(s => `<li class="${s.cu.data < hoje0 ? ' past' : ''}"><span class="dt${s === prox ? ' on' : ''}"><b>${pad(s.cu.d)}</b>${DIA[s.cu.w]}</span><div class="tx"><h3>${esc(s.a.nome)}</h3><p>${esc(s.cu.tipo)}${s.lab ? ' · ' + esc(s.lab) : ''}</p>${com(s) ? `<p>${com(s)}</p>` : ''}</div></li>`).join('');
+  const mins = [...new Set(meus.map(s => s.a.id))], ids = new Set(meus.map(s => s.cu.d)), cd = new Set(list.map(c => c.d));
+  const vaz = new Date(ANO, state.m, 1).getDay(), nd = new Date(ANO, state.m + 1, 0).getDate(), hj = hoje0.getFullYear() === ANO && hoje0.getMonth() === state.m ? hoje0.getDate() : 0;
+  const cal = `<div class="mini">${['D','S','T','Q','Q','S','S'].map(d => `<small>${d}</small>`).join('')}${'<span></span>'.repeat(vaz)}${Array.from({ length: nd }, (_, i) => i + 1).map(d => `<span class="${ids.has(d) ? 'eu2' : cd.has(d) ? 'cu' : ''}${d === hj ? ' hj' : ''}">${d}</span>`).join('')}</div><div class="lgd"><span><i style="background:var(--pri)"></i>Você serve</span><span><i style="background:var(--pri-m)"></i>Culto</span></div>`;
+  const extra = ADMIN ? [] : NAV_S.slice(TAB_S);
+  box.innerHTML = `<div class="home"><div>${capa}${extra.length ? `<nav class="atal" aria-label="Atalhos">${extra.map(([h, t, ic]) => `<a href="#${h}"><i>${ic}</i>${esc(t)}</a>`).join('')}</nav>` : ''}
+    <section class="card mes"><header><h2>Minhas escalas<span class="so-pc"> em ${mes}</span></h2><div class="mnv so-cel"><button data-mes="-1" aria-label="Mês anterior"${state.m === 0 ? ' disabled' : ''}>‹</button><b>${MESES[state.m]}</b><button data-mes="1" aria-label="Próximo mês"${state.m === 11 ? ' disabled' : ''}>›</button></div></header>${meus.length ? `<ul class="me">${itens}</ul>` : `<p class="vazio">Você não está na escala de ${mes}.</p>`}</section>
+    <p class="note so-cel dica">Se não puder servir em alguma data, avise a liderança o quanto antes.</p></div>
+    <div class="so-pc"><section class="gcard"><h2>${MESES[state.m]}</h2>${cal}</section>
+    ${mins.length ? `<section class="gcard"><h2>Onde eu sirvo</h2><div class="mins">${mins.map(id => `<span style="--c:${MINM[id].cor}">${esc(MINM[id].nome)}</span>`).join('')}</div><p class="note" style="margin-top:14px">Se não puder servir em alguma data, avise a liderança o quanto antes.</p></section>` : ''}</div></div>`;
 }
 
 /* ---------- escala do mês ---------- */
 function renderMes(){
-  $('mtit').textContent = `Escala de ${MESES[state.m].toLowerCase()}`;
   for (const b of $('dias').children) b.setAttribute('aria-pressed', b.dataset.d === state.dia);
   if (!dados.has(state.m)){ $('mlist').innerHTML = avisoErro() || '<div class="card empty">Carregando…</div>'; return; }
   let list = filtraDia(cultosDoMes(state.m), state.dia);
@@ -608,11 +443,11 @@ function renderMes(){
   $('mlist').innerHTML = list.map(cu => {
     const cf = new Set(conflitos(cu).flat().map(x => x.nome));
     const outros = MIN.filter(a => !PRINC.includes(a.id)).map(a => bloco(a, cu, cf, false)).join('');
-    const nOut = MIN.filter(a => !PRINC.includes(a.id) && agrupa(a, cu).length).map(a => a.nome);
-    return `<article class="card cu" style="--dc:${COR[cu.w]}"><div class="dt"><b>${pad(cu.d)}</b><span>${DIA[cu.w]}</span></div><div class="cb">
-      <div class="ct"><h3>${esc(cu.tipo)}</h3>${cu.id === prox ? '<span class="nx2">Próximo culto</span>' : ''}</div>
+    const nOut = MIN.filter(a => !PRINC.includes(a.id) && agrupa(a, cu).length).length;
+    return `<article class="card cu${cu.id === prox ? ' px' : ''}" style="--dc:${COR[cu.w]}"><div class="dt"><b>${pad(cu.d)}</b>${DIA[cu.w]}</div><div class="cb">
+      <div class="ct1"><h3>${esc(cu.tipo)}</h3>${cu.id === prox ? '<span class="tag az">Próximo culto</span>' : ''}</div>
       <div class="main2">${PRINC.map(id => bloco(MINM[id], cu, cf, true)).join('')}</div>
-      ${outros ? `<details class="more" ${q ? 'open' : ''}><summary>Ver ${esc(nOut.join(', ').toLowerCase())}</summary><div class="others">${outros}</div></details>` : ''}
+      ${outros ? `<details class="more" ${q ? 'open' : ''}><summary>${nOut > 1 ? `Ver mais ${nOut} áreas` : 'Ver mais 1 área'}</summary><div class="others">${outros}</div></details>` : ''}
     </div></article>`;
   }).join('');
 }
@@ -641,14 +476,14 @@ function renderAlertas(){
 }
 
 /* ---------- enviar (admin) ---------- */
-const ex = { fmt: 'resumo', ids: null, areas: null, m: -1 };
+const ex = { fmt: 'quadro', ids: null, areas: null, m: -1 };
 function renderEnviarCtl(){
   if (ex.m !== state.m){ ex.ids = new Set(cultosDoMes(state.m).map(c => c.id)); ex.areas = new Set(PRINC); ex.m = state.m; }
   for (const b of $('eFmt').children) b.setAttribute('aria-pressed', b.dataset.f === ex.fmt);
   $('eDates').innerHTML = cultosDoMes(state.m).map(cu => `<button class="chip ${cu.w===0?'dom':'qua'}" data-id="${cu.id}" aria-pressed="${ex.ids.has(cu.id)}">${DIA[cu.w].slice(0,3)} ${pad(cu.d)}</button>`).join('');
   $('eAreas').innerHTML = MIN.map(a => `<button class="chip ar" style="--c:${a.cor}" data-a="${a.id}" aria-pressed="${ex.areas.has(a.id)}"><i></i>${esc(a.nome)}</button>`).join('');
   const n = ex.ids.size;
-  $('eHint').textContent = ex.fmt === 'quadro' && n > 5 ? 'Com mais de 5 datas o quadro fica largo. Para ler no celular, mande domingos e quartas separados.' : ex.fmt === 'cartao' ? `${n} ${n === 1 ? 'imagem' : 'imagens'} em formato de post, em alta resolução.` : ex.fmt === 'resumo' ? 'Tabela por data no formato 4:5, que o WhatsApp mostra inteira. Meses longos viram 2 imagens.' : '';
+  $('eHint').textContent = ex.fmt === 'quadro' ? (ex.areas.size > 4 ? 'Com mais de 4 áreas a letra diminui e a imagem pode passar de 1920 de altura. Para ler melhor no celular, mande até 4 áreas por vez.' : 'Uma imagem JPG só, no formato da tela do celular.') : ex.fmt === 'cartao' ? `${n} ${n === 1 ? 'imagem' : 'imagens'} em formato de post, em alta resolução.` : ex.fmt === 'resumo' ? 'Tabela por data no formato 4:5, que o WhatsApp mostra inteira. Meses longos viram 2 imagens.' : '';
 }
 let urls = [], gen = 0;
 const podeCompartilhar = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] }); } catch { return false; } };
@@ -666,20 +501,20 @@ async function renderEnviar(){
     return;
   }
   box.innerHTML = '<p class="ok0">Gerando imagem…</p>';
-  try { await document.fonts.ready; } catch {}
+  try { await Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 30px "Plus Jakarta Sans"`, 'Aãç0'))); } catch {}
   const tag = areas.length === MIN.length ? '' : '-' + areas.map(a => a.id.replace(/\s+/g,'-')).join('-');
   const sl = fold(MESES[state.m]);
-  const itens = ex.fmt === 'quadro' ? [{ nome: `escala-${sl}-${ANO}-quadro${tag}.png`, rot: `Quadro de ${MESES[state.m].toLowerCase()}`, cv: quadro(list, areas) }]
+  const itens = ex.fmt === 'quadro' ? [{ nome: `escala-${sl}-${ANO}-quadro${tag}.jpg`, tipo: 'image/jpeg', rot: `Quadro de ${MESES[state.m].toLowerCase()}`, cv: quadro(list, areas) }]
     : ex.fmt === 'resumo' ? resumoItens(list, areas, tag)
     : list.map(cu => ({ nome: `escala-${pad(cu.d)}-${sl}-${ANO}${tag}.png`, rot: `${DIA[cu.w]} ${pad(cu.d)} · ${cu.tipo}`, cv: cartao(cu, areas) }));
-  const blobs = await Promise.all(itens.map(it => new Promise(r => it.cv.toBlob(r, 'image/png'))));
+  const blobs = await Promise.all(itens.map(it => new Promise(r => it.cv.toBlob(r, it.tipo || 'image/png', .93))));
   if (my !== gen) return;
   itens.forEach((it, i) => { it.blob = blobs[i]; it.url = URL.createObjectURL(blobs[i]); urls.push(it.url); });
   const share = podeCompartilhar();
   box.innerHTML = `<div class="row">${share ? '<button class="btn zap" id="eShare">Compartilhar no WhatsApp</button>' : ''}${itens.length > 1 ? '<button class="btn pri" id="eAll">Baixar todas</button>' : `<a class="btn pri" href="${itens[0].url}" download="${esc(itens[0].nome)}">Baixar imagem</a>`}</div><div class="gal ${itens.length === 1 ? 'one' : ''}">${itens.map(it => `<figure><img src="${it.url}" alt="${esc(it.rot)}">${itens.length > 1 ? `<figcaption><span>${esc(it.rot)}</span><a class="btn" href="${it.url}" download="${esc(it.nome)}">Baixar</a></figcaption>` : ''}</figure>`).join('')}</div>`;
   box.onclick = async e => {
     if (e.target.id === 'eAll'){ for (const it of itens){ const a = document.createElement('a'); a.href = it.url; a.download = it.nome; document.body.appendChild(a); a.click(); a.remove(); await new Promise(r => setTimeout(r, 350)); } }
-    if (e.target.id === 'eShare'){ try { await navigator.share({ files: itens.map(it => new File([it.blob], it.nome, { type: 'image/png' })), title: `Escala de ${MESES[state.m].toLowerCase()}` }); } catch {} }
+    if (e.target.id === 'eShare'){ try { await navigator.share({ files: itens.map(it => new File([it.blob], it.nome, { type: it.tipo || 'image/png' })), title: `Escala de ${MESES[state.m].toLowerCase()}` }); } catch {} }
   };
 }
 function mensagem(list, areas){
@@ -704,9 +539,14 @@ function mensagem(list, areas){
 
 
 /* ---------- imagens ---------- */
-const F = (w, s) => `${w} ${s}px Inter, system-ui, sans-serif`;
+const F = (w, s) => `${Math.min(w, 800)} ${s}px "Plus Jakarta Sans", Inter, system-ui, sans-serif`;
 function quebra(x, t, maxW){ const out = []; let line = ''; for (const w of String(t).split(' ')){ const tt = line ? line + ' ' + w : w; if (x.measureText(tt).width > maxW && line){ out.push(line); line = w; } else line = tt; } if (line) out.push(line); return out; }
 function tela(W, H){ const S = Math.min(2, 4096 / W, 8000 / H); const cv = document.createElement('canvas'); cv.width = Math.round(W*S); cv.height = Math.round(H*S); const x = cv.getContext('2d'); x.scale(S, S); return [cv, x]; }
+/* faixa azul do topo, com o arco do Átrio ao fundo */
+function faixaTopo(x, W, H, cor = COR_DEST){
+  x.fillStyle = cor; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(8,18,80,.42)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+}
 const med = document.createElement('canvas').getContext('2d');
 const juntaNomes = ns => ns.length > 1 ? ns.slice(0, -1).join(', ') + ' e ' + ns[ns.length-1] : (ns[0] || '');
 const tituloAreas = areas => areas.length === MIN.length ? 'Todas as áreas' : juntaNomes(areas.map(a => a.nome));
@@ -733,32 +573,32 @@ function resumo(list, areas){
   });
   const HEAD = 250, H = HEAD + 36 + cards.reduce((s, c) => s + c.h + G, 0) + 70;
   const [cv, x] = tela(W, H);
-  x.fillStyle = '#f8f5f1'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#1d2b53'; x.fillRect(0, 0, W, HEAD);
+  x.fillStyle = '#f2f5fc'; x.fillRect(0, 0, W, H);
+  faixaTopo(x, W, HEAD);
   x.fillStyle = 'rgba(255,255,255,.82)'; x.font = F(700, 28); x.fillText(`ESCALA · ${MESES[state.m].toUpperCase()} ${ANO}`, P, 80);
   x.fillStyle = '#fff'; x.font = F(900, 66); x.fillText(quebra(x, tituloAreas(areas), W - P*2)[0], P, 160);
-  x.font = F(500, 26); x.globalAlpha = .85; x.fillText(`${list.length} ${list.length > 1 ? 'cultos' : 'culto'} · domingos e quartas`.replace(' · domingos e quartas', list.every(c => c.w === 0) ? ' · domingos' : list.every(c => c.w === 3) ? ' · quartas' : ' · domingos e quartas'), P, 210); x.globalAlpha = 1;
+  x.font = F(500, 26); x.globalAlpha = .85; x.fillText(`${list.length} ${list.length > 1 ? 'cultos' : 'culto'}${list.every(c => c.w === 0) ? ' · domingos' : list.every(c => c.w !== 0) ? ' · ' + MEIO_NOME.toLowerCase() : ' · domingos e ' + MEIO_NOME.toLowerCase()}`, P, 210); x.globalAlpha = 1;
   let y = HEAD + 36;
   for (const { cu, bl, h } of cards){
     x.fillStyle = '#fff'; x.beginPath(); x.roundRect(P, y, W - P*2, h, 26); x.fill();
     x.fillStyle = COR[cu.w]; x.beginPath(); x.roundRect(P, y, DW, h, [26, 0, 0, 26]); x.fill();
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = F(900, 64); x.fillText(pad(cu.d), P + DW/2, y + h/2 + 12); x.font = F(800, 22); x.fillText(DIA[cu.w], P + DW/2, y + h/2 + 46); x.textAlign = 'left';
     const X = P + DW + 28; let yy = y + 26;
-    x.fillStyle = '#1a2238'; x.font = F(800, 32); x.fillText(cu.tipo, X, yy + 30); yy += 40;
+    x.fillStyle = '#121a33'; x.font = F(800, 32); x.fillText(cu.tipo, X, yy + 30); yy += 40;
     for (const b of bl){
       yy += 14; x.fillStyle = b.a.cor; x.font = F(800, 21); x.fillText(b.a.nome.toUpperCase(), X, yy + 20); yy += 28;
       for (const ln of b.ls){
         let xx = X;
         for (const it of ln){
-          x.fillStyle = '#6b6f80'; x.font = F(600, 24); x.fillText(it.lab, xx, yy + 33); xx += it.lw;
-          x.fillStyle = it.na ? '#9aa1b6' : '#1a2238'; x.font = it.na ? F(500, 28) : F(800, 31); x.fillText(it.nome, xx, yy + 33); xx += x.measureText(it.nome).width + 34;
+          x.fillStyle = '#5a6581'; x.font = F(600, 24); x.fillText(it.lab, xx, yy + 33); xx += it.lw;
+          x.fillStyle = it.na ? '#9aa1b6' : '#121a33'; x.font = it.na ? F(500, 28) : F(800, 31); x.fillText(it.nome, xx, yy + 33); xx += x.measureText(it.nome).width + 34;
         }
         yy += 44;
       }
     }
     y += h + G;
   }
-  x.fillStyle = '#6b6f80'; x.font = F(500, 23); x.fillText('Não pode servir? Avise a liderança com antecedência.', P, H - 30);
+  x.fillStyle = '#5a6581'; x.font = F(500, 23); x.fillText('Não pode servir? Avise a liderança com antecedência.', P, H - 30);
   return cv;
 }
 function resumoTabela(list, areas){
@@ -784,14 +624,14 @@ function resumoTabela(list, areas){
   const faixa = pg => { const a = pg[0].cu, b = pg[pg.length-1].cu; return a === b ? `${pad(a.d)}/${pad(a.m+1)}` : `${pad(a.d)}/${pad(a.m+1)} a ${pad(b.d)}/${pad(b.m+1)}`; };
   return paginas.map((pg, pi) => {
     const [cv, x] = tela(W, H);
-    x.fillStyle = '#f8f5f1'; x.fillRect(0, 0, W, H);
-    x.fillStyle = '#1d2b53'; x.fillRect(0, 0, W, HEAD);
+    x.fillStyle = '#f2f5fc'; x.fillRect(0, 0, W, H);
+    faixaTopo(x, W, HEAD);
     x.fillStyle = 'rgba(255,255,255,.82)'; x.font = F(700, 26); x.fillText(`ESCALA · ${MESES[state.m].toUpperCase()} ${ANO}`, P + 4, 66);
     x.fillStyle = '#fff'; x.font = F(900, 60); x.fillText(quebra(x, tituloAreas(areas), W - P*2)[0], P + 2, 134);
     x.font = F(600, 26); x.globalAlpha = .9;
     x.fillText(paginas.length > 1 ? `${faixa(pg)} · parte ${pi+1} de ${paginas.length}` : `${list.length} ${list.length > 1 ? 'cultos' : 'culto'} · ${faixa(pg)}`, P + 4, 176); x.globalAlpha = 1;
     let y = HEAD + 14;
-    x.font = F(800, 21); x.fillStyle = '#6b6f80'; x.fillText('DATA', P + 22, y + 30);
+    x.font = F(800, 21); x.fillStyle = '#5a6581'; x.fillText('DATA', P + 22, y + 30);
     areas.forEach((a, i) => { const cx = P + DW + i*colW + 20; x.fillStyle = a.cor; x.beginPath(); x.arc(cx + 7, y + 23, 7, 0, 7); x.fill(); x.fillText(a.nome.toUpperCase(), cx + 22, y + 30); });
     y = HEAD + CH;
     for (const l of pg){
@@ -806,11 +646,11 @@ function resumoTabela(list, areas){
       x.textAlign = 'left';
       l.cols.forEach((c, i) => {
         const cx = P + DW + i*colW + 20;
-        if (i){ x.fillStyle = '#eee5dc'; x.fillRect(P + DW + i*colW, y + 18, 2, l.h - 36); }
+        if (i){ x.fillStyle = '#e5eaf5'; x.fillRect(P + DW + i*colW, y + 18, 2, l.h - 36); }
         let cy = y + 26;
         for (const it of c.out){
           x.fillStyle = '#7a8196'; x.font = F(600, 20); x.fillText(it.lab, cx, cy + 16);
-          x.fillStyle = it.na ? '#a3a9ba' : '#1a2238'; x.font = it.na ? F(500, 27) : F(800, 31);
+          x.fillStyle = it.na ? '#a3a9ba' : '#121a33'; x.font = it.na ? F(500, 27) : F(800, 31);
           const o = it.lab ? 0 : 24;
           it.ls.forEach((t, k) => x.fillText(t, cx, cy + 54 - o + k*38));
           cy += (it.lab ? 24 : 0) + it.ls.length * 38 + 10;
@@ -818,7 +658,7 @@ function resumoTabela(list, areas){
       });
       y += l.h + G;
     }
-    x.fillStyle = '#6b6f80'; x.font = F(500, 22); x.fillText('Não pode servir? Avise a liderança com antecedência.', P + 4, H - 28);
+    x.fillStyle = '#5a6581'; x.font = F(500, 22); x.fillText('Não pode servir? Avise a liderança com antecedência.', P + 4, H - 28);
     return cv;
   });
 }
@@ -847,15 +687,15 @@ function cartao(cu, areas){
   const lay = linhas.map(l => { const w = l.length === 1 && (l[0].g.length > 4 || blocos.length === 1) ? full : half; const ms = l.map(b => medeBloco(b, w)); const h = Math.max(...ms.map(m => m.h)); corpo += h + G; return { l, w, ms, h }; });
   const H = Math.max(1350, HEAD + 40 + corpo + 90 + (blocos.length ? 0 : 120));
   const [cv, x] = tela(W, H);
-  x.fillStyle = '#f8f5f1'; x.fillRect(0, 0, W, H);
-  x.fillStyle = cor; x.fillRect(0, 0, W, HEAD);
+  x.fillStyle = '#f2f5fc'; x.fillRect(0, 0, W, H);
+  faixaTopo(x, W, HEAD, cor);
   x.fillStyle = 'rgba(255,255,255,.85)'; x.font = F(700, 30); x.fillText(`ESCALA · ${MESES[cu.m].toUpperCase()} ${ANO}`, P, 84);
   x.fillStyle = '#fff'; x.font = F(900, 190); x.fillText(pad(cu.d), P - 6, 270);
   const dw = x.measureText(pad(cu.d)).width;
   x.font = F(800, 52); x.fillText(DIAF[cu.w].toUpperCase(), P + dw + 24, 190);
   x.font = F(600, 44); x.globalAlpha = .92; quebra(x, cu.tipo, W - P - (P + dw + 24)).slice(0, 2).forEach((t, i) => x.fillText(t, P + dw + 24, 248 + i*50)); x.globalAlpha = 1;
   let y = HEAD + 40;
-  if (!blocos.length){ x.fillStyle = '#6b6f80'; x.font = F(600, 40); x.fillText('Escala a definir', P, y + 60); }
+  if (!blocos.length){ x.fillStyle = '#5a6581'; x.font = F(600, 40); x.fillText('Escala a definir', P, y + 60); }
   for (const { l, w, ms, h } of lay){
     l.forEach((b, i) => {
       const X = P + i * (w + G), m = ms[i];
@@ -865,46 +705,60 @@ function cartao(cu, areas){
       b.g.forEach(([lab, ns], j) => {
         const c = Math.floor(j / m.porCol), idx = j % m.porCol, cx = X + 36 + c * (m.cw + 24);
         const cy = y + 72 + m.hs.slice(c*m.porCol, c*m.porCol + idx).reduce((s, v) => s + v, 0);
-        x.fillStyle = '#6b6f80'; x.font = F(600, 24); x.fillText(lab, cx, cy + 24);
-        x.fillStyle = '#1a2238'; x.font = F(700, 34); quebra(x, ns.join(', '), m.cw).forEach((t, k) => x.fillText(t, cx, cy + (lab ? 64 : 34) + k*42));
+        x.fillStyle = '#5a6581'; x.font = F(600, 24); x.fillText(lab, cx, cy + 24);
+        x.fillStyle = '#121a33'; x.font = F(700, 34); quebra(x, ns.join(', '), m.cw).forEach((t, k) => x.fillText(t, cx, cy + (lab ? 64 : 34) + k*42));
       });
     });
     y += h + G;
   }
-  x.fillStyle = '#6b6f80'; x.font = F(500, 24); x.fillText('Não pode servir? Avise a liderança com antecedência.', P, H - 44);
+  x.fillStyle = '#5a6581'; x.font = F(500, 24); x.fillText('Não pode servir? Avise a liderança com antecedência.', P, H - 44);
   return cv;
 }
+/* Quadro do mês: uma imagem só, 1080x1920 (tela cheia do celular). A letra diminui até caber;
+   só passa de 1920 de altura quando há áreas demais para continuar legível. */
 function quadro(list, areas){
-  const P = 48, LW = 270, CW = 250, W = P*2 + LW + list.length * CW, linhas = [];
-  for (const a of areas){
-    const labs = [...new Set(a.roles.map(r => r[1]))].filter(lab => list.some(cu => agrupa(a, cu).some(g => g[0] === lab)));
-    if (!labs.length) continue;
-    linhas.push({ tipo: 'area', a, h: 58 });
-    for (const lab of labs){ med.font = F(700, 26); const cel = list.map(cu => { const g = agrupa(a, cu).find(z => z[0] === lab); return g ? quebra(med, g[1].join(', '), CW - 28) : []; }); linhas.push({ tipo: 'row', a, lab, cel, h: Math.max(70, 26 + Math.max(1, ...cel.map(c => c.length)) * 34) }); }
-  }
-  const TOP = 200, CH = 130, H = TOP + CH + linhas.reduce((s, l) => s + l.h, 0) + (linhas.length ? 0 : 100) + 90;
-  const [cv, x] = tela(W, H);
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#1d2b53'; x.fillRect(0, 0, W, TOP);
-  x.fillStyle = 'rgba(255,255,255,.85)'; x.font = F(700, 28); x.fillText('ESCALA · ' + tituloAreas(areas).toUpperCase(), P, 70);
-  x.fillStyle = '#fff'; x.font = F(900, 86); x.fillText(`${MESES[state.m]} ${ANO}`, P, 160);
-  let y = TOP;
-  list.forEach((cu, i) => {
-    const X = P + LW + i * CW;
-    x.fillStyle = COR[cu.w]; x.beginPath(); x.roundRect(X + 6, y + 18, CW - 12, CH - 30, 18); x.fill();
-    x.fillStyle = '#fff'; x.font = F(900, 50); x.fillText(pad(cu.d), X + 24, y + 74);
-    const dw = x.measureText(pad(cu.d)).width; x.font = F(800, 22); x.fillText(DIA[cu.w], X + 32 + dw, y + 52);
-    x.font = F(600, 20); x.globalAlpha = .92; x.fillText(quebra(x, cu.tipo, CW - 48)[0], X + 24, y + 104); x.globalAlpha = 1;
+  const W = 1080, P = 40, HEAD = 214, FOOT = 74, tab = areas.length <= 4, DW = 236, CW = (W - P*2 - DW) / Math.max(1, tab ? areas.length : 2), COLH = tab ? 62 : 14;
+  let GAP = 30; const mede = fs => list.map(cu => {
+    med.font = F(700, 23); const tl = quebra(med, cu.tipo, DW - 34).slice(0, 3);
+    const cel = areas.map(a => { const g = agrupa(a, cu); return { a, it: g.flatMap(([lab, ns]) => { med.font = F(800, fs); const w = CW - 26; if (tab) return [{ lab: a.roles.length > 1 ? lab : '', ls: ns.flatMap(n => quebra(med, n, w)) }]; return [{ lab, ls: quebra(med, ns.join(', '), w) }]; }) }; });
+    const LAB = Math.round(fs * .62), hIt = it => (it.lab ? LAB + 7 : 0) + it.ls.length * fs * 1.16 + 8;
+    let h;
+    if (tab) h = Math.max(...cel.map(c => c.it.reduce((s, it) => s + hIt(it), 0)), 0);
+    else { const com = cel.filter(c => c.it.length), cols = [[], []], hs = [0, 0]; for (const c of com){ const k = hs[0] <= hs[1] ? 0 : 1; c.y = hs[k]; cols[k].push(c); hs[k] += LAB + 12 + c.it.reduce((s, it) => s + hIt(it), 0) + 10; } h = Math.max(...hs); cel.cols = cols; }
+    return { cu, tl, cel, LAB, hIt, alt: h, h: Math.max(h + GAP, 92 + tl.length * 27 + 18) };
   });
-  y += CH;
-  if (!linhas.length){ x.fillStyle = '#6b6f80'; x.font = F(600, 32); x.fillText('Nada escalado para os filtros escolhidos.', P, y + 60); }
-  let z = 0;
-  for (const l of linhas){
-    if (l.tipo === 'area'){ x.fillStyle = l.a.cor; x.fillRect(P, y + 10, W - P*2, l.h - 10); x.fillStyle = '#fff'; x.font = F(800, 24); x.fillText(l.a.nome.toUpperCase(), P + 18, y + 44); z = 0; }
-    else { if (z++ % 2){ x.fillStyle = '#faf6f2'; x.fillRect(P, y, W - P*2, l.h); } x.fillStyle = '#6b6f80'; x.font = F(600, 24); x.fillText(l.lab, P + 18, y + 44); x.fillStyle = '#1a2238'; x.font = F(700, 26); l.cel.forEach((ls, i) => ls.forEach((t, k) => x.fillText(t, P + LW + i*CW + 16, y + 44 + k*34))); }
-    y += l.h;
-  }
-  x.fillStyle = '#6b6f80'; x.font = F(500, 22); x.fillText('Não pode servir em algum dia? Avise a liderança com antecedência.', P, H - 36);
+  let fs = tab ? 40 : 30, ls; const min = tab ? 27 : 23, livre = 1920 - HEAD - COLH - FOOT;
+  if (tab){ const nomes = areas.flatMap(a => list.flatMap(cu => agrupa(a, cu).flatMap(g => g[1]))).flatMap(n => n.split(' ')); for (; fs > min; fs--){ med.font = F(800, fs); if (nomes.every(n => med.measureText(n).width <= CW - 26)) break; } }
+  const cabe = () => { ls = mede(fs); return ls.reduce((s, l) => s + l.h, 0) <= livre; };
+  while (!cabe() && fs > min) fs--;
+  if (!cabe()){ GAP = 14; cabe(); }
+  const tot = ls.reduce((s, l) => s + l.h, 0), sobra = Math.max(0, livre - tot), extra = Math.min(sobra / Math.max(1, ls.length), 90), H = Math.max(1920, Math.ceil(HEAD + COLH + tot + FOOT));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  faixaTopo(x, W, HEAD);
+  x.fillStyle = 'rgba(255,255,255,.82)'; x.font = F(700, 28); x.fillText(quebra(x, `ESCALA DE SERVOS${C.NOME ? ' · ' + C.NOME.toUpperCase() : ''}`, W - P*2)[0], P, 68);
+  x.fillStyle = '#fff'; x.font = F(900, 92); x.fillText(MESES[state.m], P - 3, 160);
+  const mw = x.measureText(MESES[state.m]).width; x.font = F(500, 92); x.globalAlpha = .6; x.fillText(ANO, P + mw + 20, 160); x.globalAlpha = 1;
+  let y = HEAD;
+  if (tab){ x.fillStyle = '#f2f5fc'; x.fillRect(0, y, W, COLH);
+    areas.forEach((a, i) => { const cx = P + DW + i * CW; x.fillStyle = a.cor; x.fillRect(cx, y + COLH - 6, CW - 14, 6); let t = 25; do x.font = F(800, t); while (x.measureText(a.nome.toUpperCase()).width > CW - 20 && --t > 15); x.fillText(a.nome.toUpperCase(), cx, y + 38); }); }
+  y += COLH;
+  ls.forEach((l, i) => {
+    const h = l.h + extra, cu = l.cu, dom = cu.w === 0, cor = COR[cu.w];
+    if (!dom){ x.fillStyle = '#f6f8fd'; x.fillRect(0, y, W, h); }
+    if (i){ x.fillStyle = '#d9dce5'; x.fillRect(P, y, W - P*2, 2); }
+    x.fillStyle = cor; x.fillRect(0, y + 2, 12, h - 2);
+    const bh = 74 + l.tl.length * 27; let by = y + (h - bh) / 2;
+    x.font = F(900, 68); x.fillText(pad(cu.d), P, by + 56); const dw = x.measureText(pad(cu.d)).width; x.font = F(800, 26); x.fillText(DIA[cu.w], P + dw + 12, by + 54);
+    x.fillStyle = '#3d455c'; x.font = F(700, 23); l.tl.forEach((t, k) => x.fillText(t, P, by + 90 + k * 27));
+    const pinta = (it, cx, yy) => { if (it.lab){ x.fillStyle = '#5f6679'; x.font = F(600, l.LAB); x.fillText(it.lab, cx, yy + l.LAB); yy += l.LAB + 7; } x.fillStyle = '#131a2e'; x.font = F(800, fs); it.ls.forEach((t, k) => x.fillText(t, cx, yy + fs * .9 + k * fs * 1.16)); };
+    if (tab) l.cel.forEach((c, k) => { const cx = P + DW + k * CW; if (!c.it.length){ x.fillStyle = '#a3a9ba'; x.font = F(500, 30); x.fillText('—', cx, y + h/2 + 10); return; } let yy = y + (h - c.it.reduce((s, it) => s + l.hIt(it), 0)) / 2 + 4; for (const it of c.it){ pinta(it, cx, yy); yy += l.hIt(it); } });
+    else { if (!l.cel.cols[0].length){ x.fillStyle = '#a3a9ba'; x.font = F(500, 28); x.fillText('A definir', P + DW, y + h/2 + 10); }
+      l.cel.cols.forEach((cs, k) => { for (const c of cs){ const cx = P + DW + k * CW; let yy = y + (h - l.alt) / 2 + c.y; x.fillStyle = c.a.cor; x.font = F(800, l.LAB + 2); x.fillText(c.a.nome.toUpperCase(), cx, yy + l.LAB + 2); yy += l.LAB + 12; for (const it of c.it){ pinta(it, cx, yy); yy += l.hIt(it); } } }); }
+    y += h;
+  });
+  x.fillStyle = '#d9dce5'; x.fillRect(P, y, W - P*2, 2);
+  x.fillStyle = '#5f6679'; x.font = F(600, 25); x.fillText('Não pode servir em alguma data? Avise a liderança com antecedência.', P, H - 28);
   return cv;
 }
 
@@ -930,7 +784,7 @@ const zapLink = (n, t) => { let d = String(n || '').replace(/\D/g, ''); if (!d) 
 function renderProgramas(){
   const el = $('prg');
   if (!programas){ el.innerHTML = '<div class="card pick"><p class="note">Carregando…</p></div>'; carregaProgramas().then(() => { if (state.v === 'programas') renderProgramas(); }); return; }
-  if (!programas.length){ el.innerHTML = `<div class="card pick"><h2>Em breve</h2><p class="note">${progErro ? 'Não consegui carregar agora. Tente de novo em instantes.' : 'As informações da Trilha do Recomeço e do Núcleo de cuidado ainda não foram publicadas.'}</p></div>`; return; }
+  if (!programas.length){ el.innerHTML = `<div class="card pick"><h2>Em breve</h2><p class="note">${progErro ? 'Não consegui carregar agora. Tente de novo em instantes.' : 'As informações ainda não foram publicadas.'}</p></div>`; return; }
   const nomes = [...new Set(programas.map(p => p.prog))];
   el.innerHTML = nomes.map(n => {
     const l = programas.filter(p => p.prog === n), intro = l.find(p => !p.etapa) || {}, et = l.filter(p => p.etapa).sort((a, b) => a.ordem - b.ordem);
@@ -946,9 +800,10 @@ function renderProgramas(){
 /* ---------- render geral ---------- */
 function renderLogin(){
   const b = $('lgBody');
+  if (!pinPend && !pessoas.length && !dados.size && avisoErro()){ b.dataset.k = ''; b.innerHTML = avisoErro(); return; }
   if (pinPend){ const k = pinPend.nome + '|' + pinPend.etapa; if (b.dataset.k === k && ($('pinF') || pinPend.etapa !== 'entrar' && pinPend.etapa !== 'criar')) return; b.dataset.k = k; b.innerHTML = cardPin(); ligaPin(); return; }
   b.dataset.k = '';
-  if (!$('lgFind')) b.innerHTML = `<div style="display:grid;gap:10px"><h2 style="font-size:20px">Quem é você?</h2><p class="note">Escolha seu nome${PIN_URL ? ' e depois digite seu PIN' : ''}. Este aparelho vai lembrar.</p>
+  if (!$('lgFind')) b.innerHTML = `<div style="display:grid;gap:10px"><h2 style="font-size:24px">Quem é você?</h2><p class="note">Escolha seu nome${PIN_URL ? ' e depois digite seu PIN' : ''}. Este aparelho vai lembrar.</p>
     <input class="find" id="lgFind" type="search" placeholder="Digite para filtrar" aria-label="Filtrar nomes" autocomplete="off"><div id="lgList"></div></div>`;
   const q = base($('lgFind').value), ns = (PIN_URL && pessoas.length ? pessoas : nomesConhecidos()).filter(n => !q || base(n).includes(q));
   $('lgList').innerHTML = ns.length ? ns.map(n => `<button data-lg="${esc(n)}">${esc(semTit(n))}</button>`).join('') : `<p class="note">${pessoas.length || dados.size ? 'Nenhum nome encontrado.' : 'Carregando os nomes…'}</p>`;
@@ -959,31 +814,33 @@ function render(){
   document.body.classList.toggle('servo', servo);
   document.body.classList.toggle('so-login', so);
   document.body.classList.toggle('publico', servo && !logado && state.v === 'programas');
-  if (servo){ for (const a of document.querySelectorAll('#sSide [data-sv]')) a.dataset.sv === state.v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-    $('sTit').textContent = { inicio: 'Meu painel', mes: 'Escala do mês', programas: 'Trilha e cuidado' }[state.v] || '';
-    $('sAv').textContent = logado ? iniciais(state.eu) : '?'; $('sNome').textContent = logado ? semTit(state.eu) : ''; }
+  if (servo){ for (const a of document.querySelectorAll('#sNav a,#sTabs a')) a.dataset.sv === state.v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    const mais = document.querySelector('[data-sv-mais]'); if (mais) NAV_S.findIndex(n => n[0] === state.v) >= TAB_S ? mais.setAttribute('aria-current', 'page') : mais.removeAttribute('aria-current');
+    $('sAv').textContent = $('sEuB').textContent = logado ? iniciais(state.eu) : '?'; $('sNome').textContent = logado ? semTit(state.eu) : ''; }
   if (so){ renderLogin(); return; }
   renderTopo();
   if (state.v === 'inicio') renderInicio();
   if (state.v === 'mes') renderMes();
   if (state.v === 'enviar') renderEnviar();
   if (state.v === 'programas') renderProgramas();
+  if (VS[state.v]) window.SERVO ? SERVO.tela(state.v, $('v-servo')) : $('v-servo').innerHTML = '<div class="card empty">Falta enviar o arquivo servo.js para o GitHub.</div>';
 }
 async function irMes(m, force){ state.m = m; render(); await carregaMes(m, force); if (state.m === m) render(); }
-function rota(){ const v = location.hash.slice(1); if (v.startsWith('g-')) return; state.v = ['inicio','mes','enviar','programas'].includes(v) ? v : 'inicio'; render(); }
+function rota(){ const v = location.hash.slice(1), antes = state.v; if (v.startsWith('g-')) return; state.v = podeServo(v) ? v : ['inicio','mes','enviar','programas'].includes(v) && (v !== 'programas' || ligado(v)) ? v : ADMIN && !v ? 'mes' : 'inicio'; if (antes !== state.v) scrollTo(0, 0); render(); }
 
 /* ---------- eventos ---------- */
 addEventListener('hashchange', rota);
-const fechaMenu = () => { $('sSide').classList.remove('open'); $('sVeu').classList.remove('on'); };
-$('sMenu').onclick = () => { $('sSide').classList.add('open'); $('sVeu').classList.add('on'); };
-$('sVeu').onclick = fechaMenu;
-$('sSide').addEventListener('click', e => { if (e.target.closest('a')) fechaMenu(); });
-$('sSair').onclick = () => { state.eu = ''; savePrefs(); pinPend = null; fechaMenu(); location.hash = 'inicio'; render(); };
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-sv-mais],#sEuB')) maisServo();
+  if (e.target.closest('[data-sair-servo]')){ $('folha').close(); state.eu = ''; state.chave = ''; window.SERVO?.limpa(); savePrefs(); pinPend = null; location.hash = 'inicio'; render(); }
+});
 $('login').addEventListener('input', e => { if (e.target.id === 'lgFind') renderLogin(); });
 $('login').addEventListener('click', e => { const b = e.target.closest('[data-lg]');
   if (b){ if (PIN_URL) iniciarPin(b.dataset.lg); else { state.eu = b.dataset.lg; savePrefs(); render(); } return; }
   if (e.target.closest('[data-pin-sair]')){ pinPend = null; render(); }
   if (e.target.closest('[data-pin-de-novo]')) iniciarPin(pinPend.nome); });
+if (innerWidth > 900) $('eAj').open = true;
+$('v-inicio').addEventListener('click', e => { const b = e.target.closest('[data-mes]'); if (b) $(b.dataset.mes < 0 ? 'prev' : 'next').click(); });
 $('prev').onclick = () => { if (state.m > 0) irMes(state.m - 1); };
 $('next').onclick = () => { if (state.m < 11) irMes(state.m + 1); };
 document.addEventListener('click', e => { if (e.target.closest('#reload,[data-reload]')){ dados.clear(); irMes(state.m, true); toast('Escala atualizada.'); } });
@@ -992,7 +849,7 @@ function listaNomes(){ const q = base($('fNome').value); const ns = (PIN_URL && 
 $('trocar').onclick = abrirNomes;
 $('xNome').onclick = () => $('dNome').close();
 $('fNome').addEventListener('input', listaNomes);
-$('lNome').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; $('dNome').close(); if (PIN_URL){ state.eu = ''; savePrefs(); iniciarPin(b.dataset.n); return; } state.eu = b.dataset.n; savePrefs(); render(); });
+$('lNome').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; $('dNome').close(); if (PIN_URL){ state.eu = ''; state.chave = ''; savePrefs(); iniciarPin(b.dataset.n); return; } state.eu = b.dataset.n; savePrefs(); render(); });
 $('v-inicio').addEventListener('click', e => { if (e.target.closest('[data-pick]')) abrirNomes();
   if (e.target.closest('[data-pin-sair]')){ pinPend = null; render(); abrirNomes(); }
   if (e.target.closest('[data-pin-de-novo]')) iniciarPin(pinPend.nome); });
@@ -1007,10 +864,16 @@ $('v-enviar').addEventListener('click', async e => {
   if (a){ const v = a.dataset.asel; ex.areas = new Set(v === 'todas' ? MIN.map(m => m.id) : v === 'pd' ? PRINC : []); renderEnviar(); }
   if (e.target.id === 'eCopy'){ try { await navigator.clipboard.writeText($('eTxt').value); toast('Mensagem copiada. É só colar no grupo.'); } catch { $('eTxt').select(); toast('Texto selecionado: copie com Ctrl+C.'); } }
 });
-$('sairAdm').onclick = () => { try { localStorage.removeItem('escala-admin'); } catch {} location.href = location.pathname.replace(/\/admin\/?$/i, '/'); };
 $('planilha').href = `https://docs.google.com/spreadsheets/d/${PLANILHA_ID}/edit`;
 
 /* ---------- área do administrador (menu lateral) ---------- */
+/* o que a área do administrador (gestao.js) usa desta página */
+window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NOME, PLANILHA_ID, ANO, pinApi, render, toast, IC, folha, grade, COR_DEST,
+  eu: () => state.eu, chave: () => state.chave,
+  pedirPin: () => { const n = state.eu, v = state.v; state.eu = ''; state.chave = ''; savePrefs(); iniciarPin(n, v); },
+  mes: async m => montaMes(await lerAba(MESES[m])),
+  pessoas: async () => { if (!pessoas.length) await carregaPessoas(); return pessoas; } };
+if (ADMIN) $('manifesto').href = '/atrio-admin.webmanifest';
 if (ADMIN){ const g = document.createElement('script'); g.src = '/gestao.js'; document.body.appendChild(g); }
 
 /* ---------- início ---------- */

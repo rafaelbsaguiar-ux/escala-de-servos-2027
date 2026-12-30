@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Átrio App",
+  "short_name": "Átrio",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f5fc",
+  "theme_color": "#f2f5fc",
+  "icons": [
+    { "src": "/icone-atrio.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icone-atrio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icone-atrio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
