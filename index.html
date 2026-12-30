@@ -106,7 +106,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-9';
+const VERSAO = '2026.12.30-10';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -125,7 +125,8 @@ const RECURSOS = [
   { id: 'servo_agenda', nome: 'Servos veem a agenda', desde: '2026.12.30' },
   { id: 'editar_dados', nome: 'Editar a escala, as pessoas e todos os dados pelo app', desde: '2026.12.30-6' },
   { id: 'login_direto', nome: 'Entrada dos servos digitando nome e PIN, sem lista de nomes', desde: '2026.12.30-7' },
-  { id: 'definir_pin', nome: 'Admin define um PIN novo para quem esqueceu (pede o Apps Script versão 3)', desde: '2026.12.30-9' }
+  { id: 'definir_pin', nome: 'Admin define um PIN novo para quem esqueceu (pede o Apps Script versão 3)', desde: '2026.12.30-9' },
+  { id: 'eventos', nome: 'Eventos: agenda, tarefas, equipe, custos, parceiros e ideias (só para o admin)', desde: '2026.12.30-10' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
