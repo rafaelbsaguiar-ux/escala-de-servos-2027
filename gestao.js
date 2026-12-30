@@ -16,14 +16,16 @@ const DIA_MEIO = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábad
 /* LIDER: quem abriu foi um líder de ministério, com nome e PIN (endereço /lider). Só existem para ele as telas e abas dos ministérios dele.
    Isto só arruma a tela: quem confere a permissão, em cada leitura e gravação, é o Apps Script da igreja. */
 const LIDER = APP.LIDER || null;
-const MINS = { louvor: ['Louvor', 'Louvor', 'g-louvor'], start_kids: ['Ministério infantil', C.KIDS_NOME || 'Ministério infantil', 'g-kids'], eventos: ['Eventos', 'Eventos', 'g-eventos'] }; /* [nome na planilha, nome na tela, tela] */
-const minsLigados = () => Object.keys(MINS).filter(ligado);
+const MINS = { louvor: ['Louvor', 'Louvor', 'g-louvor'], start_kids: ['Ministério infantil', C.KIDS_NOME || 'Ministério infantil', 'g-kids'], eventos: ['Eventos', 'Eventos', 'g-eventos'], secretaria: ['Secretaria', 'Secretaria', 'g-agenda', 'g-aniver', 'g-amigos', 'g-trilha'] }; /* [nome na planilha, nome na tela, telas] */
+const minsLigados = () => Object.keys(MINS).filter(m => m === 'secretaria' || ligado(m));
 /* de qual recurso depende cada aba da planilha e cada tela */
 const ABA_REC = { amigos: 'amigos', oracao: 'oracao', fin: 'financeiro', freq: 'frequencia', trilha: 'trilha', cuidado: 'cuidado', visitas: 'cuidado', dizimos: 'importar_imwplus', lesc: 'louvor', lres: 'louvor', lmus: 'louvor', lequ: 'louvor', lind: 'louvor', lavi: 'louvor', lids: 'lideres' };
 const TELA_REC = { 'g-amigos': 'amigos', 'g-oracao': 'oracao', 'g-fin': 'financeiro', 'g-freq': 'frequencia', 'g-trilha': 'trilha', 'g-cuidado': 'cuidado', 'g-agenda': 'agenda', 'g-louvor': 'louvor', 'g-lideres': 'lideres' };
-const abaLigada = k => LIDER ? LIDER.edita.includes(TABS[k].titulo) || LIDER.le.includes(TABS[k].titulo) : k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]);
+const abaLigada = k => LIDER ? (LIDER.edita.includes(TABS[k].titulo) || LIDER.le.includes(TABS[k].titulo)) && (!ABA_REC[k] || ligado(ABA_REC[k])) : k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]);
+/* o líder vê, mas não altera (a Secretaria só consulta): somem os botões de mudar */
+const SO_LE = k => !!LIDER && !LIDER.edita.includes(TABS[k].titulo);
 const EDITA = !LIDER && ligado('editar_dados') && (DEMO || !!APP.PLANILHA_ID);
-const telaLigada = h => LIDER ? LIDER.mins.some(m => MINS[m][2] === h) : ['g-escala', 'g-dados'].includes(h) ? EDITA : h === 'g-acesso' ? !!PIN_URL || DEMO : !TELA_REC[h] || ligado(TELA_REC[h]);
+const telaLigada = h => LIDER ? LIDER.mins.some(m => MINS[m].slice(2).includes(h)) && (!TELA_REC[h] || ligado(TELA_REC[h])) : ['g-escala', 'g-dados'].includes(h) ? EDITA : h === 'g-acesso' ? !!PIN_URL || DEMO : !TELA_REC[h] || ligado(TELA_REC[h]);
 
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -289,7 +291,7 @@ const lider = {
   async apagarVarias(t, ls){ await this.pede({ op: 'apagar', aba: t, quais: ls.map(l => ({ linha: l, antes: (this.snap[t] || [])[l - 1] || [] })) }); },
   async apagar(t, linha, antes){ await this.pede({ op: 'apagar', aba: t, quais: [{ linha, antes: antes || (this.snap[t] || [])[linha - 1] || [] }] }); },
   async criarAbas(l){ for (const t of l) await this.pede({ op: 'criar', aba: t.titulo, cab: t.cols.map(c => c[1]) }); },
-  async eventos(ini, fim){ return (await this.pede({ op: 'agenda' })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '' }; }).filter(e => e.ini >= ini && e.ini < fim); }
+  async eventos(ini, fim){ return (await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '' }; }).filter(e => e.ini >= ini && e.ini < fim); }
 };
 const api = DEMO ? demo : LIDER ? lider : real;
 
@@ -391,14 +393,16 @@ const NAV = [
   ...MODS.flatMap(m => m.nav || []),
   ['g-fin', 'Financeiro', IC.fin, 'Administração'], ['g-acesso', 'PINs da escala', IC.chave, 'Administração'], ['g-lideres', 'Líderes', IC.membros, 'Administração'], ['g-dados', 'Todos os dados', IC.planilha, 'Administração'], ['g-config', 'Configurar', IC.config, 'Administração']
 ].filter(n => telaLigada(n[0]));
-const INI = NAV[0][0]; /* a primeira tela de quem entrou */
-const ABAS_CEL = LIDER ? NAV.map(n => n[0]).slice(0, 3) : ['g-painel', 'mes', ligado('louvor') ? 'g-louvor' : 'g-membros'];
+/* líder: o ministério dele vem antes das telas que ele só consulta */
+const PESO = h => ['g-agenda', 'g-amigos', 'g-trilha', 'g-aniver'].indexOf(h), CURTO = { 'g-aniver': 'Aniversários', 'g-amigos': 'Amigos', 'g-trilha': 'Trilha' };
+const ABAS_CEL = LIDER ? NAV.map(n => n[0]).sort((a, b) => PESO(a) - PESO(b)).slice(0, 3) : ['g-painel', 'mes', ligado('louvor') ? 'g-louvor' : 'g-membros'];
+const INI = LIDER ? ABAS_CEL[0] : NAV[0][0]; /* a primeira tela de quem entrou */
 
 /* ---------- casca: menu lateral ---------- */
 document.body.classList.add('adm');
 const PONTOS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const linkNav = ([h, t, ic]) => `<a href="#${h}" data-h="${h}">${ic}${esc(t)}</a>`, IGR = cfg('IGREJA') || 'Minha igreja';
-const abaCel = h => { const n = NAV.find(x => x[0] === h); return n ? linkNav(n) : ''; };
+const abaCel = h => { const n = NAV.find(x => x[0] === h); return n ? linkNav([h, CURTO[h] || n[1], n[2]]) : ''; };
 document.body.insertAdjacentHTML('afterbegin', `
 <aside class="side" id="gSide" aria-label="Menu ${LIDER ? 'da liderança' : 'do administrador'}">
   <div class="marca"><img src="/icone-atrio.svg" alt=""><span>Átrio<small>${esc(IGR)}</small></span></div>
@@ -460,8 +464,8 @@ function listaBusca(){
   const q = fold($('bQ').value), tem = (...t) => fold(t.join(' ')).includes(q), l = [];
   for (const n of NAV) if (tem(n[1])) l.push({ ic: n[2], t: n[1], s: 'Abrir tela', f: () => { location.hash = n[0]; } });
   if (q && db.carregado){
-    for (const m of db.abas.membros || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Membresia', f: () => formMembro(m) });
-    if (ligado('amigos')) for (const m of db.abas.amigos || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Amigos do coração', f: () => formAmigo(m) });
+    if (!SO_LE('membros')) for (const m of db.abas.membros || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Membresia', f: () => formMembro(m) });
+    if (ligado('amigos')) for (const m of db.abas.amigos || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Amigos do coração', f: () => { if (!SO_LE('amigos')) return formAmigo(m); st.amPer = 'tudo'; st.amSit = ''; location.hash === '#g-amigos' ? render() : location.hash = '#g-amigos'; } });
     if (ligado('louvor')) for (const m of db.abas.lmus || []) if (tem(m.nome, m.artista)) l.push({ ic: IC.louvor, t: m.nome, s: m.artista || 'Música', f: () => LV.abrirPalco([{ n: String(m.nome), tom: '' }], 0, cifraLv, infoLv()) });
   }
   if (q && db.carregado) for (const m of UI_MODS) l.push(...(m.busca?.(tem) || []));
@@ -748,7 +752,7 @@ function telaAniver(){
   const ini = new Date(st.y, st.m, 1), dias = new Date(st.y, st.m + 1, 0).getDate();
   const l = aniversariantes(ini, dias);
   app().innerHTML = cab('Aniversariantes', `${l.length} em ${MESES[st.m].toLowerCase()}`, mnav(`${MESES[st.m]} ${st.y}`)) + `
-  <section class="gcard">${l.length ? l.map(a => { const hj = a.d.getTime() === hoje.getTime(); return `<div class="li"><span class="dt${hj ? ' on' : ''}"><b>${pad(a.d.getDate())}</b>${DIAS[a.d.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${hj ? '<strong style="color:var(--pri)">Hoje · </strong>' : ''}${a.idade ? `${a.idade} anos` : 'Idade não informada'}${a.r.mins ? ' · ' + esc(a.r.mins) : ''}</small></div>${lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns')}</div>`; }).join('')
+  <section class="gcard">${l.length ? l.map(a => { const hj = a.d.getTime() === hoje.getTime(); return `<div class="li"><span class="dt${hj ? ' on' : ''}"><b>${pad(a.d.getDate())}</b>${DIAS[a.d.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${hj ? '<strong style="color:var(--pri)">Hoje · </strong>' : ''}${LIDER ? DIAS[a.d.getDay()] : `${a.idade ? `${a.idade} anos` : 'Idade não informada'}${a.r.mins ? ' · ' + esc(a.r.mins) : ''}`}</small></div>${LIDER ? '' : lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns')}</div>`; }).join('')
     : '<p class="vazio">Nenhum aniversariante neste mês. Confira se a data de nascimento está preenchida na Membresia.</p>'}</section>`;
 }
 
@@ -761,7 +765,7 @@ function telaAmigos(){
   const como = {}; for (const r of per) if (r.como) como[r.como] = (como[r.como] || 0) + 1;
   const comoL = Object.entries(como).sort((a, b) => b[1] - a[1]), maxC = Math.max(1, ...comoL.map(c => c[1]));
   const temForm = (db.meta?.abas || []).some(a => /^respostas ao formul/i.test(fold(a.title)));
-  app().innerHTML = cab('Amigos do coração', 'Visitantes que preencheram o cartão', `<button class="btn pri" data-novo="amigo">${IC.mais}Novo cartão</button>`) + avisoAbas() + `
+  app().innerHTML = cab('Amigos do coração', 'Visitantes que preencheram o cartão', SO_LE('amigos') ? '' : `<button class="btn pri" data-novo="amigo">${IC.mais}Novo cartão</button>`) + avisoAbas() + `
   <div class="flt"><div class="seg" role="group" aria-label="Período">${[['mes','Mês'],['ano','Ano'],['tudo','Tudo']].map(([k, t]) => `<button data-per="${k}" aria-pressed="${st.amPer === k}">${t}</button>`).join('')}</div>${st.amPer !== 'tudo' ? (st.amPer === 'mes' ? mnav(`${MESES[st.m]} ${st.y}`) : `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${st.y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>`) : ''}</div>
   <div class="funil" role="group" aria-label="Filtrar por acompanhamento">
     <button data-sit="" aria-pressed="${!st.amSit}"><b>${per.length}</b><span>Visitantes</span></button>
@@ -771,12 +775,12 @@ function telaAmigos(){
     <div class="vis">${l.length ? l.map(r => { const s = sitAmigo(r); return `<article class="gcard vc"><span class="av2">${esc(iniciais(r.nome))}</span>
       <div><h3>${esc(r.nome)}</h3><p class="meta">Visitou em ${fmtD(toDate(r.data)) || '—'}${r.whats ? ' · ' + esc(r.whats).replace(/-/g, '\u2011').replace(/ /g, '\u00a0') : ''}${r.como ? ' · conheceu por ' + esc(r.como) : ''}${fold(r.igreja) === 'sim' ? ` · frequenta ${esc(r.qual || 'outra igreja')}` : ''}${r.resp ? ' · contato: ' + esc(r.resp) : ''}</p>
       <div class="tags">${lista(r.necs).map(n => `<span class="tag">${esc(n)}</span>`).join('')}</div>${r.obs ? `<p class="note" style="margin-top:8px">${esc(r.obs)}</p>` : ''}</div>
-      <div class="acs"><select data-sitsel="${esc(r._aba)}:${r._linha}" aria-label="Acompanhamento de ${esc(r.nome)}">${SIT_AMIGO.map(x => `<option${x === s ? ' selected' : ''}>${x}</option>`).join('')}</select>
-      ${lnk(zap(r.whats, msgBoasVindas(r.nome)), 'WhatsApp')}${s !== 'Virou membro' ? `<button class="bl" data-membro="${esc(r._aba)}:${r._linha}">Tornar membro</button>` : ''}<button class="bl" data-ed="amigos:${esc(r._aba)}:${r._linha}">Editar</button></div></article>`; }).join('')
+      <div class="acs">${SO_LE('amigos') ? `<span class="tag">${esc(s)}</span>` : `<select data-sitsel="${esc(r._aba)}:${r._linha}" aria-label="Acompanhamento de ${esc(r.nome)}">${SIT_AMIGO.map(x => `<option${x === s ? ' selected' : ''}>${x}</option>`).join('')}</select>`}
+      ${lnk(zap(r.whats, msgBoasVindas(r.nome)), 'WhatsApp')}${s !== 'Virou membro' && !SO_LE('membros') ? `<button class="bl" data-membro="${esc(r._aba)}:${r._linha}">Tornar membro</button>` : ''}${SO_LE('amigos') ? '' : `<button class="bl" data-ed="amigos:${esc(r._aba)}:${r._linha}">Editar</button>`}</div></article>`; }).join('')
       : `<div class="gcard vazio">Nenhum visitante ${st.amSit ? 'nessa etapa ' : ''}neste período.</div>`}</div>
     <div class="vis">
       <section class="gcard"><h2>Como conheceram a igreja</h2>${comoL.length ? `<div class="barras">${comoL.map(([c, n]) => `<div class="barra" style="--w:${n / maxC * 100}%;--c:var(--pri)"><span>${esc(c)}</span><b>${n}</b><i></i></div>`).join('')}</div>` : '<p class="vazio">Sem dados no período.</p>'}</section>
-      <section class="gcard"><h2>Cartão pelo celular</h2><p class="note">${temForm ? 'As respostas do Formulário Google já aparecem aqui junto com os cartões digitados.' : 'Dá para trocar o cartão de papel por um Formulário Google com as mesmas perguntas, ligado a esta planilha. As respostas aparecem aqui sozinhas. Veja como em Configurar.'}</p></section>
+      ${LIDER ? '' : `<section class="gcard"><h2>Cartão pelo celular</h2><p class="note">${temForm ? 'As respostas do Formulário Google já aparecem aqui junto com os cartões digitados.' : 'Dá para trocar o cartão de papel por um Formulário Google com as mesmas perguntas, ligado a esta planilha. As respostas aparecem aqui sozinhas. Veja como em Configurar.'}</p></section>`}
     </div>
   </div>`;
 }
@@ -919,13 +923,13 @@ function mostraPin(nome, pin){
 /* ---------- LÍDERES: quem cuida de cada ministério pelo próprio nome e PIN ---------- */
 const minsDe = r => lista(r.mins).map(fold), nomesMin = r => minsLigados().filter(m => minsDe(r).includes(fold(MINS[m][0]))).map(m => MINS[m][1]).join(', ');
 const pinLider = nome => { const h = String((db.abas.pins || []).find(r => fold(r.nome) === fold(nome))?.hash || ''); return /^adm:/.test(h) ? 'enviado' : /^ok:/.test(h) ? 'ok' : ''; };
-const PODE = { louvor: 'escalas, repertório, equipe e avisos', start_kids: 'escala, lições, crianças e presença', eventos: 'eventos, tarefas, custos, parceiros e ideias' };
+const PODE = { louvor: 'escalas, repertório, equipe e avisos', start_kids: 'escala, lições, crianças e presença', eventos: 'eventos, tarefas, custos, parceiros e ideias' }, PODE_SEC = () => [ligado('agenda') && 'agenda', 'aniversariantes (nome e dia)', ligado('amigos') && 'amigos do coração', ligado('trilha') && TRILHA].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1');
 function telaLideres(){
   const l = (db.abas.lids || []).filter(r => r.nome).slice().sort((a, b) => String(a.nome).localeCompare(b.nome, 'pt')), pt = db.abas.pins ? pinLider : () => '';
   const li = r => { const p = pt(r.nome); return `<div class="li"><i class="av2">${esc(iniciais(r.nome))}</i><div class="tx"><b>${esc(r.nome)}</b><small>${esc(nomesMin(r) || 'Nenhum ministério marcado')}</small></div><span class="tag ${p === 'ok' ? 'ok' : p ? 'az' : 'am'}">${p === 'ok' ? 'Acesso ativo' : p ? 'Falta o primeiro acesso' : 'Falta enviar o PIN'}</span><button class="btn${p ? '' : ' pri'}" data-lidpin="${esc(r.nome)}">${p ? 'Novo PIN' : 'Criar PIN'}</button><button class="bl" data-ed="lids:${esc(r._aba)}:${r._linha}">Editar</button></div>`; };
   app().innerHTML = cab('Líderes', 'Quem cuida de cada ministério pelo app', `<button class="btn pri" data-novolider>${IC.mais}Novo líder</button>`) + avisoAbas() + `
   <section class="gcard">${l.map(li).join('') || '<p class="vazio">Nenhum líder ainda. Toque em “Novo líder” e escolha a pessoa e o ministério.</p>'}</section>
-  <section class="gcard"><h2>O que cada líder pode editar</h2>${minsLigados().map(m => `<p class="note"><b>${esc(MINS[m][1])}:</b> ${PODE[m]}.</p>`).join('')}<p class="note">Financeiro, membresia, pedidos de oração e PINs continuam só com o administrador.</p></section>`;
+  <section class="gcard"><h2>O que cada um pode fazer</h2>${minsLigados().map(m => `<p class="note"><b>${esc(MINS[m][1])}:</b> ${m === 'secretaria' ? `só vê ${esc(PODE_SEC())}` : `edita ${PODE[m]}`}.</p>`).join('')}<p class="note">Financeiro, membresia, pedidos de oração e PINs continuam só com o administrador.</p></section>`;
   app().querySelector('[data-novolider]').onclick = () => formLider(null);
   app().querySelectorAll('[data-lidpin]').forEach(b => b.onclick = () => formPin(b.dataset.lidpin));
 }
@@ -937,7 +941,7 @@ async function formLider(r){
       const nome = r ? r.nome : ps.find(p => fold(p) === fold(o.nome)); if (!nome) throw new Error('escolha um nome que já está na escala.');
       if (!r && liderDe(nome)) throw new Error('essa pessoa já está na lista de líderes.');
       const sel = lista(o.mins).map(fold), mins = ms.filter(m => sel.includes(fold(MINS[m][1]))).map(m => MINS[m][0]).join(', '); if (!mins) throw new Error('marque pelo menos um ministério.');
-      if (!DEMO){ const s = await APP.pinApi({ acao: 'status', nome }); if (!(s.v >= 5)) throw new Error('falta atualizar o Apps Script da igreja.'); }
+      if (!DEMO){ const s = await APP.pinApi({ acao: 'status', nome }); if (!(s.v >= (/Secretaria/.test(mins) ? 6 : 5))) throw new Error('falta atualizar o Apps Script da igreja.'); }
       await salvar('lids', r, r ? { mins } : { nome, mins, desde: fmtD(hoje) });
       if (pinLider(nome)) toast('Acesso atualizado.'); else setTimeout(() => formPin(nome));
     }, onApagar: r && apagarReg(r) });
@@ -1058,13 +1062,13 @@ function telaTrilha(){
   const tr = db.abas.trilha || [];
   const naTrilha = new Set(tr.map(r => fold(r.nome)));
   const pend = (db.abas.amigos || []).filter(a => sitAmigo(a) !== 'Virou membro' && a.nome && !naTrilha.has(fold(a.nome)));
-  app().innerHTML = cab(esc(TRILHA), `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `${ligado('programas') ? '<a class="btn" href="#programas">Página pública</a>' + (EDITA ? '<button class="btn" data-irprog>Editar programas</button>' : '') : ''}<button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`) + avisoAbas() + `
-  ${pend.length ? `<section class="gcard"><h2>${IC.coracao}Visitantes ainda não convidados: ${esc(FASES[0])}<span class="n">${pend.length}</span></h2>${pend.slice(0, 8).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.nome))}</span><div class="tx"><b>${esc(a.nome)}</b><small>Visitou em ${fmtD(toDate(a.data)) || '—'} · ${esc(sitAmigo(a))}</small></div>${lnk(zap(a.whats, msgTrilha(a.nome, 0)), 'Convite')}<button class="bl" data-conv="${esc(a._aba)}:${a._linha}">Marcar convidado</button></div>`).join('')}${pend.length > 8 ? `<p class="note" style="margin-top:8px">+ ${pend.length - 8} visitantes</p>` : ''}</section>` : ''}
+  app().innerHTML = cab(esc(TRILHA), `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `${ligado('programas') && !LIDER ? '<a class="btn" href="#programas">Página pública</a>' + (EDITA ? '<button class="btn" data-irprog>Editar programas</button>' : '') : ''}${SO_LE('trilha') ? '' : `<button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`}`) + avisoAbas() + `
+  ${pend.length ? `<section class="gcard"><h2>${IC.coracao}Visitantes ainda não convidados: ${esc(FASES[0])}<span class="n">${pend.length}</span></h2>${pend.slice(0, 8).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.nome))}</span><div class="tx"><b>${esc(a.nome)}</b><small>Visitou em ${fmtD(toDate(a.data)) || '—'} · ${esc(sitAmigo(a))}</small></div>${lnk(zap(a.whats, msgTrilha(a.nome, 0)), 'Convite')}${SO_LE('trilha') ? '' : `<button class="bl" data-conv="${esc(a._aba)}:${a._linha}">Marcar convidado</button>`}</div>`).join('')}${pend.length > 8 ? `<p class="note" style="margin-top:8px">+ ${pend.length - 8} visitantes</p>` : ''}</section>` : ''}
   <div class="kanban">${FASES.map((f, i) => { const l = tr.filter(r => faseIdx(r) === i).sort((a, b) => ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(a)) - ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(b)));
     return `<section class="gcard kb"><h2><span class="fn">${i + 1}</span>${esc(f)}<span class="n">${l.length}</span></h2>${l.length ? l.map(r => { const s = sitTrilha(r);
       return `<article class="kc"><div class="row" style="justify-content:space-between;gap:6px"><b>${esc(r.nome)}</b><span class="tag ${{ Convidado: 'am', Participando: 'az', Concluiu: 'ok' }[s]}">${s}</span></div><small>${esc(r.origem || 'Visitante')}${r.resp ? ' · ' + esc(r.resp) : ''}</small>
-      <div class="row" style="margin-top:8px;gap:6px">${s !== 'Participando' && s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Participando">Participando</button>` : ''}${s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Concluiu">Concluiu</button>` : (i < FASES.length - 1 ? `<button class="btn pri" style="min-height:40px" data-tav="${esc(r._aba)}:${r._linha}">Próxima fase ›</button>` : '')}${lnk(zap(r.whats, msgTrilha(r.nome, i)), '', 'bz')}<button class="bl" data-ed="trilha:${esc(r._aba)}:${r._linha}">Editar</button></div></article>`; }).join('') : '<p class="vazio">Ninguém nesta fase.</p>'}</section>`; }).join('')}</div>
-  ${FASES.some(f => /a definir/i.test(f)) ? '<p class="note">Há uma fase sem nome. Quando definir, troque o nome no config.js e em “Programas”, dentro de “Todos os dados”.</p>' : ''}`;
+      <div class="row" style="margin-top:8px;gap:6px">${SO_LE('trilha') ? '' : (s !== 'Participando' && s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Participando">Participando</button>` : '') + (s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Concluiu">Concluiu</button>` : (i < FASES.length - 1 ? `<button class="btn pri" style="min-height:40px" data-tav="${esc(r._aba)}:${r._linha}">Próxima fase ›</button>` : ''))}${lnk(zap(r.whats, msgTrilha(r.nome, i)), '', 'bz')}${SO_LE('trilha') ? '' : `<button class="bl" data-ed="trilha:${esc(r._aba)}:${r._linha}">Editar</button>`}</div></article>`; }).join('') : '<p class="vazio">Ninguém nesta fase.</p>'}</section>`; }).join('')}</div>
+  ${!LIDER && FASES.some(f => /a definir/i.test(f)) ? '<p class="note">Há uma fase sem nome. Quando definir, troque o nome no config.js e em “Programas”, dentro de “Todos os dados”.</p>' : ''}`;
 }
 
 /* NÚCLEO DE CUIDADO */
@@ -1326,7 +1330,7 @@ async function telaAgenda(){
   const y = st.y, m = st.m;
   const ano = st.agModo === 'ano';
   const ini = ano ? new Date(y, 0, 1) : new Date(y, m, 1), fim = ano ? new Date(y + 1, 0, 1) : new Date(y, m + 1, 1);
-  app().innerHTML = cab('Agenda', ano ? `Planejamento de ${y}` : `${MESES[m]} de ${y}`, `<div class="seg" role="group" aria-label="Visão"><button data-ag="mes" aria-pressed="${!ano}">Mês</button><button data-ag="ano" aria-pressed="${ano}">Ano</button></div>${ano ? `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>` : mnav(`${MESES[m]} ${y}`)}${lnk(novoEvento(), 'Novo evento', 'btn pri', IC.mais)}${lnk(abrirAgenda(), 'Google Agenda', 'btn', IC.ext)}`) + `<div id="agC" class="carreg">Carregando a agenda…</div>`;
+  app().innerHTML = cab('Agenda', ano ? `Planejamento de ${y}` : `${MESES[m]} de ${y}`, `<div class="seg" role="group" aria-label="Visão"><button data-ag="mes" aria-pressed="${!ano}">Mês</button><button data-ag="ano" aria-pressed="${ano}">Ano</button></div>${ano ? `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>` : mnav(`${MESES[m]} ${y}`)}${LIDER ? '' : lnk(novoEvento(), 'Novo evento', 'btn pri', IC.mais) + lnk(abrirAgenda(), 'Google Agenda', 'btn', IC.ext)}`) + `<div id="agC" class="carreg">Carregando a agenda…</div>`;
   const es = await eventos(ini, fim);
   if (st.v !== 'g-agenda' || !$('agC')) return;
   const c = $('agC'); c.className = '';
@@ -1342,7 +1346,7 @@ async function telaAgenda(){
     const d = new Date(pri); d.setDate(pri.getDate() + k);
     if (k >= 35 && d.getMonth() !== m) break;
     const l = es.filter(e => e.ini.getFullYear() === d.getFullYear() && e.ini.getMonth() === d.getMonth() && e.ini.getDate() === d.getDate());
-    cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${d.getTime() === hoje.getTime() ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.map(e => `<a class="ev${e.dia ? ' dia' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener" title="${esc(e.titulo)} · ${hora(e)}">${e.dia ? '' : hora(e) + ' '}${esc(e.titulo)}</a>`).join('')}</div>`;
+    cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${d.getTime() === hoje.getTime() ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.map(e => `<a class="ev${e.dia ? ' dia' : ''}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ''} title="${esc(e.titulo)} · ${hora(e)}">${e.dia ? '' : hora(e) + ' '}${esc(e.titulo)}</a>`).join('')}</div>`;
   }
   c.innerHTML = `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section>
     <section class="gcard"><h2>Eventos de ${MESES[m].toLowerCase()}<span class="n">${es.length}</span></h2><div class="evl">${es.length ? es.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
@@ -1973,6 +1977,7 @@ const CAIXA = { LIDER, APP, C, ANO, IC, DEMO, ligado, cfg, $, esc, fold, pad, ME
   TABS, FORMS, CRIAR, db, api, st, app, cab, lnk, mnav, quando, hora, avisoAbas, formulario, campo, carregar, salvar, incluirMuitos, apagarReg, acharA, nomesMembros, pronto, toast, folha,
   render: () => render(), eventos, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea,
   foraEm, levarParaEscala, lerPessoas: () => lerPessoas(), aoSalvar: f => { dlgSalvar = f; } };
+if (LIDER && LIDER.mins.every(m => m === 'secretaria')) document.querySelectorAll('[data-mais-novo]').forEach(b => { b.hidden = true; b.style.display = 'none'; }); /* só consulta: nada para criar */
 UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};
   Object.assign(TELAS, u.telas); Object.assign(FORMS, u.forms); Object.assign(CRIAR, u.criar); Object.assign(COLS_D, u.colunas); NOVOS.push(...(u.novos || [])); return u; });
 

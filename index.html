@@ -113,7 +113,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-14';
+const VERSAO = '2026.12.30-16';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -302,8 +302,8 @@ async function pinApi(q){
   if (!r.ok) throw new Error('rede'); return r.json();
 }
 /* ---------- líderes de ministério ---------- */
-const NOME_MIN = { louvor: 'Louvor', start_kids: C.KIDS_NOME || 'Ministério infantil', eventos: 'Eventos' };
-const lidera = () => ligado('lideres') && state.eu ? state.lidera.filter(m => NOME_MIN[m] && ligado(m)) : [];
+const NOME_MIN = { louvor: 'Louvor', start_kids: C.KIDS_NOME || 'Ministério infantil', eventos: 'Eventos', secretaria: 'Secretaria' }, minOk = m => m === 'secretaria' || ligado(m);
+const lidera = () => ligado('lideres') && state.eu ? state.lidera.filter(m => NOME_MIN[m] && minOk(m)) : [];
 const nomesLidera = () => lidera().map(m => NOME_MIN[m]).join(', ').replace(/, ([^,]*)$/, ' e $1');
 const URL_LIDER = '/lider' + (DEMO ? '?demo' : '');
 /* quem abriu o link /lider sem ter entrado volta para lá depois do PIN */
@@ -968,13 +968,13 @@ window.APP.sairLider = r => { state.lidera = []; if (!r || r.sessao === false){ 
 async function abreLider(){
   document.body.classList.add('gv'); $('lidA')?.remove();
   document.body.insertAdjacentHTML('beforeend', '<div class="carreg" id="lidA">Abrindo seu ministério…</div>');
-  if (DEMO){ const ms = ['louvor', 'start_kids', 'eventos'].filter(ligado); APP.LIDER = { nome: state.eu || 'Ana Paula', mins: ms, edita: ['Louvor - Escalas', 'Louvor - Músicas', 'Louvor - Equipe', 'Louvor - Indisponibilidade', 'Louvor - Avisos', 'Kids - Escalas', 'Kids - Lições', 'Kids - Crianças', 'Kids - Turmas', 'Kids - Presenças', 'Kids - Equipe', 'Kids - Ocorrências', 'Eventos', 'Eventos - Tarefas', 'Eventos - Equipe', 'Eventos - Custos', 'Eventos - Parceiros', 'Eventos - Ideias'], le: ['Louvor - Respostas', 'Kids - Respostas'] }; $('lidA').remove(); return abreGestao(); }
+  if (DEMO){ const ms = ['louvor', 'start_kids', 'eventos', 'secretaria'].filter(minOk); APP.LIDER = { nome: state.eu || 'Ana Paula', mins: ms, edita: ['Louvor - Escalas', 'Louvor - Músicas', 'Louvor - Equipe', 'Louvor - Indisponibilidade', 'Louvor - Avisos', 'Kids - Escalas', 'Kids - Lições', 'Kids - Crianças', 'Kids - Turmas', 'Kids - Presenças', 'Kids - Equipe', 'Kids - Ocorrências', 'Eventos', 'Eventos - Tarefas', 'Eventos - Equipe', 'Eventos - Custos', 'Eventos - Parceiros', 'Eventos - Ideias'], le: ['Louvor - Respostas', 'Kids - Respostas', 'Membros', 'Amigos do coração', C.TRILHA_NOME || 'Trilha de discipulado'] }; $('lidA').remove(); return abreGestao(); }
   if (!PIN_URL || !state.eu || !state.chave) return APP.sairLider();
   try {
     const r = await pinApi({ acao: 'gestao', op: 'abrir', nome: state.eu, chave: state.chave });
     if (r.sessao === false || r.lider === false) return APP.sairLider(r);
     if (!r.ok) throw new Error(r.erro);
-    const mins = r.mins.filter(ligado); if (!mins.length) return APP.sairLider({});
+    const mins = r.mins.filter(minOk); if (!mins.length) return APP.sairLider({});
     state.lidera = r.mins; savePrefs();
     APP.LIDER = { nome: state.eu, chave: state.chave, mins, edita: r.edita, le: r.le, dados: r.dados }; $('lidA').remove(); abreGestao();
   } catch { $('lidA').innerHTML = '<p>Não consegui abrir agora. Confira a internet.</p><button class="btn pri" id="lidR">Tentar de novo</button>'; $('lidR').onclick = abreLider; }
