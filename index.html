@@ -107,7 +107,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.30-5';
+const VERSAO = '2026.12.30-6';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -123,7 +123,8 @@ const RECURSOS = [
   { id: 'louvor', nome: 'Louvor: escalas, repertório, cifras e equipe', desde: '2026.12.30' },
   { id: 'servo_aniversariantes', nome: 'Servos veem os aniversariantes (nome, dia e mês)', desde: '2026.12.30' },
   { id: 'servo_oracao', nome: 'Servos veem os pedidos de oração liberados', desde: '2026.12.30' },
-  { id: 'servo_agenda', nome: 'Servos veem a agenda', desde: '2026.12.30' }
+  { id: 'servo_agenda', nome: 'Servos veem a agenda', desde: '2026.12.30' },
+  { id: 'editar_dados', nome: 'Editar a escala, as pessoas e todos os dados pelo app', desde: '2026.12.30-6' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);
@@ -188,6 +189,7 @@ const IC = {
   mais: I('<path d="M12 5v14M5 12h14"/>'),
   sair: I('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
   planilha: I('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M3 15h18M9 3v18"/>'),
+  lapis: I('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),
   menu: I('<path d="M4 6h16M4 12h16M4 18h16"/>'),
   print: I('<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/>'),
   freq: I('<path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/>'),
@@ -445,7 +447,7 @@ function renderMes(){
     const outros = MIN.filter(a => !PRINC.includes(a.id)).map(a => bloco(a, cu, cf, false)).join('');
     const nOut = MIN.filter(a => !PRINC.includes(a.id) && agrupa(a, cu).length).length;
     return `<article class="card cu${cu.id === prox ? ' px' : ''}" style="--dc:${COR[cu.w]}"><div class="dt"><b>${pad(cu.d)}</b>${DIA[cu.w]}</div><div class="cb">
-      <div class="ct1"><h3>${esc(cu.tipo)}</h3>${cu.id === prox ? '<span class="tag az">Próximo culto</span>' : ''}</div>
+      <div class="ct1"><h3>${esc(cu.tipo)}</h3>${cu.id === prox ? '<span class="tag az">Próximo culto</span>' : ''}${ADMIN && ligado('editar_dados') ? `<button class="bl edc" data-edculto="${cu.id}">${IC.lapis}Editar</button>` : ''}</div>
       <div class="main2">${PRINC.map(id => bloco(MINM[id], cu, cf, true)).join('')}</div>
       ${outros ? `<details class="more" ${q ? 'open' : ''}><summary>${nOut > 1 ? `Ver mais ${nOut} áreas` : 'Ver mais 1 área'}</summary><div class="others">${outros}</div></details>` : ''}
     </div></article>`;
@@ -472,7 +474,7 @@ function renderAlertas(){
     if (sem.length === list.length) items.push(`<li class="soft"><b>${esc(a.nome)}</b>Nenhum culto escalado neste mês.</li>`);
     else if (sem.length) items.push(`<li class="soft"><b>${esc(a.nome)}</b>Faltam: ${sem.map(c => `${DIA[c.w].toLowerCase()} ${pad(c.d)}`).join(', ')}.</li>`);
   }
-  $('alerts').innerHTML = !algum ? '<li class="soft"><b>Mês vazio</b>Preencha a aba deste mês na planilha.</li>' : (items.join('') || '<p class="ok0">Tudo certo: sem conflitos nem vagas.</p>');
+  $('alerts').innerHTML = !algum ? '<li class="soft"><b>Mês vazio</b>' + (ligado('editar_dados') ? 'Preencha em <a href="#g-escala">Montar escala</a>.' : 'Preencha a aba deste mês na planilha.') + '</li>' : (items.join('') || '<p class="ok0">Tudo certo: sem conflitos nem vagas.</p>');
 }
 
 /* ---------- enviar (admin) ---------- */
@@ -872,6 +874,9 @@ window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NO
   eu: () => state.eu, chave: () => state.chave,
   pedirPin: () => { const n = state.eu, v = state.v; state.eu = ''; state.chave = ''; savePrefs(); iniciarPin(n, v); },
   mes: async m => montaMes(await lerAba(MESES[m])),
+  mesAtual: () => state.m,
+  poeMes: (m, rows) => { const md = montaMes(rows); dados.set(m, md); erro = ''; try { localStorage.setItem(`${LS}-m${m}`, JSON.stringify(md)); } catch {} if (state.m === m && !location.hash.startsWith('#g-')) render(); },
+  poePessoas: l => { pessoas = l; }, esqueceProgramas: () => { programas = null; },
   pessoas: async () => { if (!pessoas.length) await carregaPessoas(); return pessoas; } };
 if (ADMIN) $('manifesto').href = '/atrio-admin.webmanifest';
 if (ADMIN){ const g = document.createElement('script'); g.src = '/gestao.js'; document.body.appendChild(g); }

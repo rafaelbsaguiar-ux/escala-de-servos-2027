@@ -17,7 +17,8 @@ const DIA_MEIO = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábad
 const ABA_REC = { amigos: 'amigos', oracao: 'oracao', fin: 'financeiro', freq: 'frequencia', trilha: 'trilha', cuidado: 'cuidado', visitas: 'cuidado', dizimos: 'importar_imwplus', lesc: 'louvor', lres: 'louvor', lmus: 'louvor', lequ: 'louvor', lind: 'louvor', lavi: 'louvor' };
 const TELA_REC = { 'g-amigos': 'amigos', 'g-oracao': 'oracao', 'g-fin': 'financeiro', 'g-freq': 'frequencia', 'g-trilha': 'trilha', 'g-cuidado': 'cuidado', 'g-agenda': 'agenda', 'g-louvor': 'louvor' };
 const abaLigada = k => k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]);
-const telaLigada = h => h === 'g-acesso' ? !!PIN_URL || DEMO : !TELA_REC[h] || ligado(TELA_REC[h]);
+const EDITA = ligado('editar_dados') && (DEMO || !!APP.PLANILHA_ID);
+const telaLigada = h => ['g-escala', 'g-dados'].includes(h) ? EDITA : h === 'g-acesso' ? !!PIN_URL || DEMO : !TELA_REC[h] || ligado(TELA_REC[h]);
 
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -270,8 +271,10 @@ async function carregar(force){
     try {
       db.erro = '';
       db.meta = await api.meta();
-      const nomes = db.meta.abas.map(a => a.title);
+      let nomes = db.meta.abas.map(a => a.title);
       db.faltando = Object.entries(TABS).filter(([k, t]) => abaLigada(k) && !nomes.includes(t.titulo) && !(t.form && nomes.some(n => /^respostas ao formul/i.test(fold(n))))).map(([k]) => k);
+      if (EDITA && !DEMO && db.faltando.length && !db.tentou){ db.tentou = true; /* cria sozinho as abas novas; se não der, fica o botão "Criar agora" */
+        try { await api.criarAbas(db.faltando.map(k => TABS[k])); db.meta = await api.meta(); nomes = db.meta.abas.map(a => a.title); db.faltando = []; } catch {} }
       const ler = [];
       for (const [k, t] of Object.entries(TABS)){
         if (!abaLigada(k)) continue;
@@ -341,10 +344,10 @@ function sair(silencioso){
 /* menu: [tela, nome, ícone, grupo] */
 const NAV = [
   ['g-painel', 'Painel', IC.painel, ''],
-  ['mes', 'Escalas', IC.escala, 'Cultos'], ['g-louvor', 'Louvor', IC.louvor, 'Cultos'], ['g-freq', 'Frequência', IC.freq, 'Cultos'], ['g-agenda', 'Agenda', IC.agenda, 'Cultos'],
+  ['mes', 'Escalas', IC.escala, 'Cultos'], ['g-escala', 'Montar escala', IC.lapis, 'Cultos'], ['g-louvor', 'Louvor', IC.louvor, 'Cultos'], ['g-freq', 'Frequência', IC.freq, 'Cultos'], ['g-agenda', 'Agenda', IC.agenda, 'Cultos'],
   ['g-membros', 'Membresia', IC.membros, 'Pessoas'], ['g-aniver', 'Aniversariantes', IC.bolo, 'Pessoas'], ['g-amigos', 'Amigos do coração', IC.coracao, 'Pessoas'],
   ['g-trilha', TRILHA, IC.trilha, 'Pessoas'], ['g-cuidado', 'Núcleo de cuidado', IC.cuidado, 'Pessoas'], ['g-oracao', 'Pedidos de oração', IC.oracao, 'Pessoas'],
-  ['g-fin', 'Financeiro', IC.fin, 'Administração'], ['g-acesso', 'PINs da escala', IC.chave, 'Administração'], ['g-config', 'Configurar', IC.config, 'Administração']
+  ['g-fin', 'Financeiro', IC.fin, 'Administração'], ['g-acesso', 'PINs da escala', IC.chave, 'Administração'], ['g-dados', 'Todos os dados', IC.planilha, 'Administração'], ['g-config', 'Configurar', IC.config, 'Administração']
 ].filter(n => telaLigada(n[0]));
 const ABAS_CEL = ['g-painel', 'mes', ligado('louvor') ? 'g-louvor' : 'g-membros'];
 
@@ -369,7 +372,7 @@ document.querySelector('.app').insertAdjacentHTML('afterend', `<main id="gApp" a
 <dialog id="gDlg" aria-labelledby="gDlgT"><form class="frm" id="gFrm" method="dialog"></form></dialog>`);
 const urlGestao = () => cfg('GESTAO_ID') && !DEMO ? `https://docs.google.com/spreadsheets/d/${cfg('GESTAO_ID')}/edit` : '';
 const conta = () => DEMO ? 'Modo demonstração' : quem || 'Sem conta Google', rotSair = () => tok ? 'Sair da conta Google' : 'Sair do modo admin';
-const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
+const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${IC.busca}Buscar pessoa, música ou tela</button>` + grade(NAV) + `<div class="fl">${urlGestao() && !EDITA ? `<a href="${urlGestao()}" target="_blank" rel="noopener">${IC.planilha}Planilha da gestão</a>` : ''}<button data-sair>${IC.sair}${rotSair()}</button></div>`);
 function sairAdmin(){ $('folha').close(); if (tok) sair(); else { try { localStorage.removeItem('escala-admin'); } catch {} location.href = location.pathname.replace(/\/admin\/?$/i, '/'); } }
 
 /* novo registro: o mesmo menu no botão do computador e no + do celular */
@@ -818,6 +821,7 @@ function secaoDizimistas(y){
    Cada servo cria o próprio PIN no primeiro acesso ao site da escala. Quem grava é o Apps Script da igreja,
    na aba "PINs da escala" desta planilha (só o hash, nunca o PIN). Aqui a liderança vê quem já criou e zera quem esqueceu. */
 async function lerPessoasPub(){
+  if (EDITA) return (await lerPessoas(true)).reduce((l, p) => (l.push([p.nome]), l), [['Nome']]);
   if (DEMO) return [['Nome'], ['Ana Paula'], ['Bruno'], ['Carla'], ['Diego'], ['Fábio']];
   return (await lerAba('Pessoas')).map(r => [r[0] || '']); // planilha pública: lê do mesmo jeito que o site
 }
@@ -830,7 +834,7 @@ async function telaAcesso(){
   const urlOk = PIN_URL || DEMO;
   app().innerHTML = cab('PINs da escala', `${n} de ${nomes.length} pessoas já criaram o PIN`) + (urlOk ? '' : `<div class="aviso">O PIN ainda não está ligado no site. Falta publicar o Apps Script da igreja e colocar o endereço dele no site.</div>`) + `
   <section class="gcard"><p class="note" style="margin:0">No primeiro acesso, cada pessoa escolhe o nome e cria um PIN de 4 números. Depois o celular lembra. Se alguém esquecer o PIN ou escolher o nome errado, toque em <b>Zerar</b>: no próximo acesso a pessoa cria um novo.
-  Para incluir alguém, adicione o nome na aba <b>Pessoas</b> da planilha da escala.</p></section>
+  ${EDITA ? 'Para incluir alguém, use <a href="#g-escala" data-ea="pes">Montar escala › Pessoas</a>.' : 'Para incluir alguém, adicione o nome na aba <b>Pessoas</b> da planilha da escala.'}</p></section>
   <section class="gcard tabela"><div class="scroll"><table class="tb"><thead><tr><th>Nome na escala</th><th>PIN</th><th></th></tr></thead><tbody>
     ${nomes.map(x => { const r = pins.get(fold(x)); return `<tr><td class="nm">${esc(x)}</td><td>${r ? `<span class="tag ok">criado${toDate(r.criado) ? ' em ' + fmtD(toDate(r.criado)) : ''}</span>` : '<span class="tag cz">ainda não criou</span>'}</td><td style="text-align:right">${r ? `<button class="bl" data-zerar="${esc(r._aba)}:${r._linha}">Zerar</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div></section>`;
@@ -956,13 +960,13 @@ function telaTrilha(){
   const tr = db.abas.trilha || [];
   const naTrilha = new Set(tr.map(r => fold(r.nome)));
   const pend = (db.abas.amigos || []).filter(a => sitAmigo(a) !== 'Virou membro' && a.nome && !naTrilha.has(fold(a.nome)));
-  app().innerHTML = cab(esc(TRILHA), `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `${ligado('programas') ? '<a class="btn" href="#programas">Página pública</a>' : ''}<button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`) + avisoAbas() + `
+  app().innerHTML = cab(esc(TRILHA), `${tr.filter(r => !(faseIdx(r) === FASES.length - 1 && sitTrilha(r) === 'Concluiu')).length} pessoas na trilha`, `${ligado('programas') ? '<a class="btn" href="#programas">Página pública</a>' + (EDITA ? '<button class="btn" data-irprog>Editar programas</button>' : '') : ''}<button class="btn pri" data-novo="trilha">${IC.mais}Adicionar pessoa</button>`) + avisoAbas() + `
   ${pend.length ? `<section class="gcard"><h2>${IC.coracao}Visitantes ainda não convidados: ${esc(FASES[0])}<span class="n">${pend.length}</span></h2>${pend.slice(0, 8).map(a => `<div class="li"><span class="av2">${esc(iniciais(a.nome))}</span><div class="tx"><b>${esc(a.nome)}</b><small>Visitou em ${fmtD(toDate(a.data)) || '—'} · ${esc(sitAmigo(a))}</small></div>${lnk(zap(a.whats, msgTrilha(a.nome, 0)), 'Convite')}<button class="bl" data-conv="${esc(a._aba)}:${a._linha}">Marcar convidado</button></div>`).join('')}${pend.length > 8 ? `<p class="note" style="margin-top:8px">+ ${pend.length - 8} visitantes</p>` : ''}</section>` : ''}
   <div class="kanban">${FASES.map((f, i) => { const l = tr.filter(r => faseIdx(r) === i).sort((a, b) => ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(a)) - ['Participando', 'Convidado', 'Concluiu'].indexOf(sitTrilha(b)));
     return `<section class="gcard kb"><h2><span class="fn">${i + 1}</span>${esc(f)}<span class="n">${l.length}</span></h2>${l.length ? l.map(r => { const s = sitTrilha(r);
       return `<article class="kc"><div class="row" style="justify-content:space-between;gap:6px"><b>${esc(r.nome)}</b><span class="tag ${{ Convidado: 'am', Participando: 'az', Concluiu: 'ok' }[s]}">${s}</span></div><small>${esc(r.origem || 'Visitante')}${r.resp ? ' · ' + esc(r.resp) : ''}</small>
       <div class="row" style="margin-top:8px;gap:6px">${s !== 'Participando' && s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Participando">Participando</button>` : ''}${s !== 'Concluiu' ? `<button class="bl" data-tsit="${esc(r._aba)}:${r._linha}" data-v="Concluiu">Concluiu</button>` : (i < FASES.length - 1 ? `<button class="btn pri" style="min-height:40px" data-tav="${esc(r._aba)}:${r._linha}">Próxima fase ›</button>` : '')}${lnk(zap(r.whats, msgTrilha(r.nome, i)), '', 'bz')}<button class="bl" data-ed="trilha:${esc(r._aba)}:${r._linha}">Editar</button></div></article>`; }).join('') : '<p class="vazio">Ninguém nesta fase.</p>'}</section>`; }).join('')}</div>
-  ${FASES.some(f => /a definir/i.test(f)) ? '<p class="note">Há uma fase sem nome. Quando definir, troque o nome no config.js e na aba “Programas” da planilha da escala.</p>' : ''}`;
+  ${FASES.some(f => /a definir/i.test(f)) ? '<p class="note">Há uma fase sem nome. Quando definir, troque o nome no config.js e em “Programas”, dentro de “Todos os dados”.</p>' : ''}`;
 }
 
 /* NÚCLEO DE CUIDADO */
@@ -1275,7 +1279,7 @@ async function levarParaEscala(data, equipe){
     const k = falta.findIndex(p => fold(p.f) === f), n = k < 0 ? '' : falta.splice(k, 1)[0].n;
     if (String(v[i][col] || '').trim() !== n) dados.push({ range: `'${aba}'!${colL(col)}${i + 1}`, values: [[n]] }); }
   if (dados.length) await gf(`${base}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: dados }) });
-  mesesPub.clear();
+  mesesPub.clear(); edMes.clear(); APP.poeMes(d.getMonth(), aplica(v, dados.map(x => { const r = x.range.match(/!([A-Z]+)(\d+)$/); return { cel: [+r[2] - 1, [...r[1]].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1, x.values[0][0]] }; })));
   return falta.map(p => p.f);
 }
 async function salvarEscala(r, o){
@@ -1464,7 +1468,320 @@ $('cfgF').onsubmit = async e => { e.preventDefault(); const fd = new FormData(e.
 }
 
 /* ---------- render e rotas ---------- */
-const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado, 'g-acesso': telaAcesso, 'g-louvor': telaLouvor };
+const TELAS = { 'g-painel': telaPainel, 'g-membros': telaMembros, 'g-aniver': telaAniver, 'g-amigos': telaAmigos, 'g-oracao': telaOracao, 'g-fin': telaFin, 'g-agenda': telaAgenda, 'g-config': telaConfig, 'g-freq': telaFreq, 'g-trilha': telaTrilha, 'g-cuidado': telaCuidado, 'g-acesso': telaAcesso, 'g-louvor': telaLouvor, 'g-escala': telaEscala, 'g-dados': telaDados };
+/* ---------- EDITAR TUDO PELO APP ----------
+   A planilha da escala continua sendo onde os dados ficam, mas ninguém precisa abri-la.
+   Toda gravação relê a aba antes e confere se o que está lá é o que estava na tela, para não passar por cima de outra pessoa. */
+const URL_ESC = `https://sheets.googleapis.com/v4/spreadsheets/${APP.PLANILHA_ID}`;
+const txc = v => String(v ?? '').trim().replace(/\s+/g, ' ');
+/* operações: {cel:[l,c,v]} {ins:'ROWS'|'COLUMNS',i,herda} {del:'ROWS'|'COLUMNS',i} {junta:[l0,l1]} */
+function aplica(rows, ops){
+  const r = rows.map(x => x.slice());
+  for (const o of ops){
+    if (o.cel){ const [l, c, v] = o.cel; while (r.length <= l) r.push([]); while (r[l].length <= c) r[l].push(''); r[l][c] = v; }
+    else if (o.ins === 'ROWS'){ while (r.length < o.i) r.push([]); r.splice(o.i, 0, []); }
+    else if (o.ins) for (const x of r){ if (x.length > o.i) x.splice(o.i, 0, ''); }
+    else if (o.del === 'ROWS') r.splice(o.i, 1);
+    else if (o.del) for (const x of r) if (x.length > o.i) x.splice(o.i, 1);
+  }
+  return r;
+}
+const demoEsc = {};
+const PL = {
+  ids: null,
+  async id(aba){ if (!this.ids) this.ids = Object.fromEntries((await gf(`${URL_ESC}?fields=sheets.properties(sheetId,title)`)).sheets.map(s => [s.properties.title, s.properties.sheetId])); return this.ids[aba]; },
+  async lerVarias(abas){
+    if (DEMO){ const o = {}; for (const a of abas) o[a] = (demoEsc[a] ||= (await lerAba(a)).map(r => r.slice())).map(r => r.slice()); return o; }
+    const j = await gf(`${URL_ESC}/values:batchGet?${abas.map(a => 'ranges=' + rng(a, 'A1:AZ1000')).join('&')}&valueRenderOption=FORMATTED_VALUE`);
+    return Object.fromEntries(abas.map((a, i) => [a, j.valueRanges[i].values || []]));
+  },
+  async ler(aba){ return (await this.lerVarias([aba]))[aba]; },
+  /* tudo num pedido só: ou grava tudo, ou não grava nada */
+  async grava(lote){
+    const l = lote.filter(x => x.ops.length); if (!l.length) return;
+    if (DEMO){ for (const { aba, ops } of l) demoEsc[aba] = aplica(demoEsc[aba] || [], ops); return; }
+    const requests = [];
+    for (const { aba, ops } of l){
+      const sheetId = await this.id(aba); if (sheetId == null) throw new Error(`não encontrei a aba ${aba}`);
+      for (const o of ops){
+        if (o.cel) requests.push({ updateCells: { start: { sheetId, rowIndex: o.cel[0], columnIndex: o.cel[1] }, rows: [{ values: [String(o.cel[2]) === '' ? {} : { userEnteredValue: { stringValue: String(o.cel[2]) } }] }], fields: 'userEnteredValue' } });
+        else if (o.ins) requests.push({ insertDimension: { range: { sheetId, dimension: o.ins, startIndex: o.i, endIndex: o.i + 1 }, inheritFromBefore: !!o.herda } });
+        else if (o.del) requests.push({ deleteDimension: { range: { sheetId, dimension: o.del, startIndex: o.i, endIndex: o.i + 1 } } });
+        else if (o.junta){ const range = { sheetId, startRowIndex: o.junta[0], endRowIndex: o.junta[1] + 1, startColumnIndex: 0, endColumnIndex: 1 }; requests.push({ unmergeCells: { range } }, { mergeCells: { range, mergeType: 'MERGE_ALL' } }); }
+      }
+    }
+    await gf(`${URL_ESC}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) });
+  }
+};
+/* uma gravação por vez, na ordem em que foram pedidas */
+let filaP = Promise.resolve();
+const naFila = fn => { const p = filaP.then(fn); filaP = p.catch(() => {}); return p; };
+const erroEsc = e => e.status === 403 ? `a conta ${quem || 'Google'} não pode editar a planilha da escala. Peça para o dono compartilhar com ela como Editor` : e.message;
+
+/* lê a aba do mês guardando a posição de cada linha e coluna */
+const RE_DIA = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/;
+function lerGrade(rows){
+  let ld = rows.slice(0, 6).findIndex(r => r.some(v => RE_DIA.test(txc(v)))); if (ld < 0) ld = rows.slice(0, 6).findIndex(r => fold(r[1]) === 'data'); if (ld < 0) ld = 1;
+  const cols = [], linhas = [], conta = {};
+  (rows[ld] || []).forEach((v, j) => { const m = txc(v).match(RE_DIA); if (!m) return; const data = new Date(+(m[3] || ANO), +m[2] - 1, +m[1]); cols.push({ j, data, k: isoD(data), tipo: txc((rows[ld + 1] || [])[j]) }); });
+  let ult = '';
+  for (let i = ld + 2; i < rows.length; i++){ const a = txc(rows[i][0]), lab = txc(rows[i][1]); if (!a && !lab) continue; const area = a || ult; if (!area) continue; ult = area;
+    const b = fold(area) + '|' + fold(lab), n = conta[b] = (conta[b] || 0) + 1; linhas.push({ i, area, lab, id: b + '|' + n }); }
+  return { ld, cols, linhas, v: (l, c) => txc((rows[l.i] || [])[c.j]) };
+}
+const rotulo = l => l.lab && fold(l.lab) !== fold(l.area) ? `${l.area} · ${l.lab}` : l.area;
+const edMes = new Map();
+async function abreMes(m, force){ if (force || !edMes.has(m)) poeMes(m, await PL.ler(MESES[m])); return lerGrade(edMes.get(m)); }
+function poeMes(m, rows){ edMes.set(m, rows); mesesPub.delete(`${ANO}-${m}`); APP.poeMes(m, rows); }
+/* faz(rows) devolve as operações. Vale para um mês ou vários */
+const mudaMeses = (ms, faz) => naFila(async () => {
+  const lidas = await PL.lerVarias(ms.map(m => MESES[m])), lote = ms.map(m => ({ m, aba: MESES[m], ops: faz(lidas[MESES[m]], m) }));
+  await PL.grava(lote); for (const x of lote) poeMes(x.m, aplica(lidas[x.aba], x.ops)); });
+/* mudancas: [{ k: data, id: linha ('tipo' = nome do culto), antes, v }] */
+const gravaCelulas = (m, mudancas) => mudaMeses([m], rows => { const g = lerGrade(rows);
+  return mudancas.map(x => { const c = g.cols.find(q => q.k === x.k), l = x.id === 'tipo' ? { i: g.ld + 1 } : g.linhas.find(q => q.id === x.id);
+    if (!c || !l || g.v(l, c) !== x.antes){ poeMes(m, rows); throw new Error('outra pessoa mudou esta escala agora há pouco. Já atualizei a tela, confira e tente de novo'); }
+    return { cel: [l.i, c.j, x.v] }; }); });
+
+function opsCultos(rows, novos){ /* novos: [{ data, tipo }] */
+  const g = lerGrade(rows), ops = [], cs = g.cols.slice();
+  for (const n of novos.slice().sort((a, b) => b.data - a.data)){ if (cs.some(c => +c.data === +n.data)) continue;
+    const dep = cs.filter(c => c.data > n.data).map(c => c.j), j = dep.length ? Math.min(...dep) : Math.max(1, ...cs.map(c => c.j)) + 1;
+    ops.push({ ins: 'COLUMNS', i: j, herda: j > 2 }); if (g.ld > 0) ops.push({ cel: [g.ld - 1, j, DIAS[n.data.getDay()].toUpperCase()] });
+    ops.push({ cel: [g.ld, j, `${pad(n.data.getDate())}/${pad(n.data.getMonth() + 1)}`] }, { cel: [g.ld + 1, j, n.tipo] }); }
+  return ops;
+}
+const opsTiraCulto = (rows, k) => { const c = lerGrade(rows).cols.find(x => x.k === k); return c ? [{ del: 'COLUMNS', i: c.j }] : []; };
+function opsFuncao(rows, area, lab){
+  const g = lerGrade(rows), ls = g.linhas.filter(l => fold(l.area) === fold(area)), ult = (ls.length ? ls : g.linhas).at(-1)?.i ?? g.ld + 1, i = ult + 1;
+  const ops = [{ ins: 'ROWS', i, herda: true }, { cel: [i, 1, lab] }];
+  if (ls.length) ops.push({ junta: [ls[0].i, i] }); else ops.push({ cel: [i, 0, area] });
+  return ops;
+}
+function opsTiraFuncao(rows, id){
+  const g = lerGrade(rows), l = g.linhas.find(x => x.id === id); if (!l) return [];
+  const ls = g.linhas.filter(x => fold(x.area) === fold(l.area)), ops = [{ del: 'ROWS', i: l.i }];
+  if (ls[0] === l && ls.length > 1) ops.push({ cel: [l.i, 0, l.area] });
+  return ops;
+}
+const opsNomeFuncao = (rows, id, lab) => { const l = lerGrade(rows).linhas.find(x => x.id === id); return l ? [{ cel: [l.i, 1, lab] }] : []; };
+
+/* pessoas da escala: aba Pessoas da planilha da escala */
+let pesEsc = null;
+async function lerPessoas(force){
+  if (pesEsc && !force) return pesEsc;
+  const rows = await PL.ler('Pessoas'), cab = (rows[0] || []).map(fold), cm = cab.findIndex(c => c.startsWith('minist')), cz = cab.findIndex(c => c.startsWith('whats'));
+  pesEsc = rows.slice(1).map((r, i) => ({ i: i + 1, nome: txc(r[0]), mins: cm < 0 ? '' : txc(r[cm]), whats: cz < 0 ? '' : txc(r[cz]) })).filter(p => p.nome);
+  pesEsc.cm = cm; pesEsc.cz = cz; pesEsc.fim = rows.length; APP.poePessoas(pesEsc.map(p => p.nome)); return pesEsc;
+}
+const mudaPessoas = faz => naFila(async () => { const p = await lerPessoas(true); await PL.grava([{ aba: 'Pessoas', ops: faz(p) }]); await lerPessoas(true); });
+const dePessoa = (p, l, o) => [{ cel: [l, 0, o.nome] }, ...(p.cm >= 0 ? [{ cel: [l, p.cm, o.mins || ''] }] : []), ...(p.cz >= 0 && o.whats !== undefined ? [{ cel: [l, p.cz, o.whats] }] : [])];
+async function todosMeses(){ const ls = await PL.lerVarias(MESES); MESES.forEach((n, m) => edMes.set(m, ls[n])); return MESES.map((n, m) => ({ m, g: lerGrade(ls[n]) })); }
+const areasEsc = () => [...new Set([...edMes.values()].flatMap(r => lerGrade(r).linhas.map(l => l.area)))];
+function formPessoa(p, pre){
+  const memb = [...new Set(nomesMembros())];
+  formulario({ titulo: p ? 'Editar pessoa' : 'Nova pessoa na escala', valores: p || pre || {}, nota: p ? 'Se mudar o nome, ele muda também em todas as escalas do ano. A pessoa cria um PIN novo no próximo acesso.' : 'O nome aparece no site para a pessoa entrar com o PIN.',
+    campos: [{ k: 'nome', l: 'Nome na escala', req: 1, list: p ? null : memb }, ...(pesEsc.cm >= 0 ? [{ k: 'mins', l: 'Onde pode servir', t: 'checks', o: areasEsc() }] : []), ...(p?.whats ? [{ k: 'whats', l: 'WhatsApp (esta lista é pública, prefira apagar)' }] : [])],
+    onSalvar: async o => { o.nome = txc(o.nome);
+      if (pesEsc.some(x => x !== p && fold(x.nome) === fold(o.nome))) throw new Error('já existe alguém com esse nome');
+      if (!p){ await mudaPessoas(q => { if (q.some(x => fold(x.nome) === fold(o.nome))) throw new Error('já existe alguém com esse nome'); return dePessoa(q, q.fim, o); }); toast(`${o.nome} entrou na lista.`); return; }
+      const velho = p.nome;
+      await mudaPessoas(q => { const x = q.find(y => y.nome === velho); if (!x) throw new Error('outra pessoa mudou esta lista. Abra de novo'); return dePessoa(q, x.i, o); });
+      if (velho !== o.nome) await trocaNome(velho, o.nome); toast('Pessoa atualizada.'); },
+    onApagar: p && (() => mudaPessoas(q => { const x = q.find(y => y.nome === p.nome); return x ? [{ del: 'ROWS', i: x.i }] : []; })) });
+}
+/* leva o nome novo para as escalas do ano, o louvor e a lista de PINs */
+async function trocaNome(velho, novo){
+  const eh = v => fold(v) === fold(velho);
+  await mudaMeses(MESES.map((_, m) => m), rows => { const g = lerGrade(rows); return g.linhas.flatMap(l => g.cols.filter(c => eh(g.v(l, c))).map(c => ({ cel: [l.i, c.j, novo] }))); });
+  for (const k of ['lequ', 'lind', 'lres']) for (let n = 0; n < (db.abas[k] || []).length; n++){ const r = db.abas[k][n]; if (eh(r.nome)) await salvar(k, r, { nome: novo }); }
+  for (let n = 0; n < (db.abas.lesc || []).length; n++){ const r = db.abas.lesc[n], eq = LV.lerEquipe(r.equipe); if (eq.some(p => eh(p.n))) await salvar('lesc', r, { equipe: LV.gravaEquipe(eq.map(p => eh(p.n) ? { ...p, n: novo } : p)) }); }
+  const pin = (db.abas.pins || []).find(r => eh(r.nome)); if (pin && fold(velho) !== fold(novo)){ await api.apagar(pin._sid, pin._linha); await carregar(true); }
+}
+
+/* sugestões: quem já fez a função neste ano (ou marcou a área em Pessoas), está livre e serviu menos */
+async function sugestoes(m){
+  const [meses, pes] = [await todosMeses(), await lerPessoas()], g = meses[m].g, out = [], usos = new Map(), noMes = new Map(), hist = new Map(), feitos = new Map(), chL = l => fold(l.area) + '|' + fold(l.lab);
+  const val = new Map(pes.map(p => [fold(p.nome), p.nome])), soma = (mp, k) => mp.set(k, (mp.get(k) || 0) + 1);
+  for (const x of meses) for (const l of x.g.linhas) for (const c of x.g.cols){ const n = fold(x.g.v(l, c)); if (!val.has(n)) continue;
+    soma(usos, n); if (x.m === m) soma(noMes, n); (hist.get(chL(l)) || hist.set(chL(l), new Set()).get(chL(l))).add(n); (feitos.get(n) || feitos.set(n, new Set()).get(n)).add(c.k); }
+  const dist = (n, c) => Math.min(999, ...[...(feitos.get(n) || [])].map(k => Math.abs(toDate(k) - c.data) / 864e5));
+  for (const c of g.cols){ if (c.data < hoje) continue;
+    const ocup = new Set(g.linhas.map(l => fold(g.v(l, c))).filter(Boolean));
+    for (const l of g.linhas){ if (g.v(l, c) || (ligado('louvor') && ehLouvor({ nome: l.area }))) continue;
+      const cand = new Set([...(hist.get(chL(l)) || []), ...pes.filter(p => lista(p.mins).some(x => fold(x) === fold(l.area))).map(p => fold(p.nome))]);
+      const n = [...cand].filter(x => !ocup.has(x) && !foraEm(val.get(x), c.data)).sort((a, b) => (noMes.get(a) || 0) - (noMes.get(b) || 0) || dist(b, c) - dist(a, c) || (usos.get(a) || 0) - (usos.get(b) || 0) || a.localeCompare(b))[0];
+      if (!n) continue; ocup.add(n); soma(noMes, n); soma(usos, n); (feitos.get(n) || feitos.set(n, new Set()).get(n)).add(c.k);
+      out.push({ k: c.k, data: c.data, id: l.id, area: l.area, rot: rotulo(l), v: val.get(n), on: !/prega|palavra/.test(fold(l.area)) }); } }
+  return out;
+}
+async function formPreencher(m){
+  const s = await sugestoes(m);
+  if (!s.length) return folha('Preencher vagas', `<p class="note">Não encontrei ninguém para sugerir. Em <b>Pessoas</b>, marque onde cada um pode servir. As sugestões também usam quem já apareceu em cada função neste ano.</p><button class="btn pri" data-ea="pes" data-fecha-folha>Abrir Pessoas</button>`);
+  const areas = [...new Set(s.map(x => x.area))];
+  const pinta = () => { $('gFrm').innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button><h2 id="gDlgT">Preencher vagas de ${MESES[m].toLowerCase()}</h2><p class="note">Sugestões só para as vagas vazias, começando por quem serviu menos. Nada é salvo antes de você confirmar.</p>
+    <fieldset><legend>Áreas</legend><div class="ops">${areas.map((a, i) => `<label><input type="checkbox" data-sa="${i}"${s.some(x => x.area === a && x.on) ? ' checked' : ''}>${esc(a)}</label>`).join('')}</div></fieldset>
+    <div class="sug">${[...new Set(s.map(x => x.k))].map(k => { const l = s.filter(x => x.k === k && x.on), d = toDate(k); return l.length ? `<section><h3>${DIAS[d.getDay()]}, ${fmtD(d).slice(0, 5)}</h3>${l.map(x => `<label><span>${esc(x.rot)}</span><input value="${esc(x.v)}" data-si="${s.indexOf(x)}" list="sugP"></label>`).join('')}</section>` : ''; }).join('') || '<p class="vazio">Escolha pelo menos uma área.</p>'}</div>
+    <datalist id="sugP">${pesEsc.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
+    <div class="bt"><button type="button" class="bl" data-fechar>Cancelar</button><button type="submit" class="btn pri" data-ok>Salvar na escala</button></div>`; };
+  pinta(); const F = $('gFrm');
+  F.onclick = e => { if (e.target.closest('[data-fechar]')) $('gDlg').close(); };
+  F.onchange = e => { const t = e.target; if (t.dataset.si) s[+t.dataset.si].v = txc(t.value); if (t.dataset.sa){ for (const x of s) if (x.area === areas[+t.dataset.sa]) x.on = t.checked; pinta(); } };
+  dlgSalvar = async () => { const l = s.filter(x => x.on && x.v); if (!l.length){ toast('Nada para salvar.'); return; } const b = F.querySelector('[data-ok]'); b.disabled = true; b.textContent = 'Salvando…';
+    try { await gravaCelulas(m, l.map(x => ({ k: x.k, id: x.id, antes: '', v: x.v }))); $('gDlg').close(); toast(`${l.length} ${l.length > 1 ? 'vagas preenchidas' : 'vaga preenchida'}.`); }
+    catch (e) { $('gDlg').close(); toast('Não salvou: ' + erroEsc(e)); } render(); };
+  $('gDlg').showModal();
+}
+
+/* um culto inteiro, para o celular e para os detalhes */
+async function formCulto(m, k){
+  const [g, pes] = [await abreMes(m), await lerPessoas()], c = g.cols.find(x => x.k === k); if (!c) return;
+  const nomes = pes.map(p => p.nome), val = { tipo: c.tipo }; g.linhas.forEach((l, i) => { val['c' + i] = g.v(l, c); });
+  formulario({ titulo: `${DIAS[c.data.getDay()]}, ${fmtD(c.data).slice(0, 5)}`, valores: val,
+    campos: [{ k: 'tipo', l: 'Nome do culto' }, ...g.linhas.map((l, i) => ({ k: 'c' + i, l: rotulo(l), list: nomes, meia: 1 }))],
+    onSalvar: async o => { const mud = [{ k, id: 'tipo', antes: c.tipo, v: txc(o.tipo) }, ...g.linhas.map((l, i) => ({ k, id: l.id, antes: val['c' + i], v: txc(o['c' + i]) }))].filter(x => x.v !== x.antes);
+      if (mud.length) await gravaCelulas(m, mud).catch(e => { throw new Error(erroEsc(e)); }); toast(mud.length ? 'Escala salva.' : 'Nada mudou.'); },
+    onApagar: () => mudaMeses([m], rows => opsTiraCulto(rows, k)) });
+  const ap = $('gFrm').querySelector('[data-apagar]'); if (ap) ap.textContent = 'Apagar culto';
+}
+const cultosQueFaltam = (m, g) => { const o = []; for (let d = new Date(ANO, m, 1); d.getMonth() === m; d.setDate(d.getDate() + 1)) if ((C.DIAS_DE_CULTO || [0, 3]).includes(d.getDay()) && !g.cols.some(c => +c.data === +d)) o.push(new Date(d)); return o; };
+const tipoPadrao = (g, d) => g.cols.length ? (d.getDay() === 0 ? 'Celebração' : 'Culto de ' + DIAS[d.getDay()].toLowerCase()) : (d.getDay() === 0 ? 'Celebração' : 'Culto');
+function formNovoCulto(m, g){
+  formulario({ titulo: 'Novo culto', nota: 'Para cultos especiais ou uma data que ainda não está na escala.', valores: {}, campos: [{ k: 'data', l: 'Data', t: 'date', req: 1 }, { k: 'tipo', l: 'Nome do culto', list: [...new Set(g.cols.map(c => c.tipo).filter(Boolean))] }],
+    onSalvar: async o => { const d = toDate(o.data); if (!d || d.getFullYear() !== ANO) throw new Error(`a data precisa ser de ${ANO}`); const x = d.getMonth();
+      await mudaMeses([x], rows => { if (lerGrade(rows).cols.some(c => +c.data === +d)) throw new Error('já existe um culto nessa data'); return opsCultos(rows, [{ data: d, tipo: txc(o.tipo) || tipoPadrao(g, d) }]); }).catch(e => { throw new Error(erroEsc(e)); }); st.em = x; toast('Culto criado.'); } });
+}
+const ALCANCE = m => m === 11 ? ['Só em Dezembro'] : [`De ${MESES[m]} até Dezembro`, `Só em ${MESES[m]}`];
+const mesesDe = (m, a) => /^Só/.test(a) ? [m] : MESES.map((_, i) => i).filter(i => i >= m);
+function formFuncao(m, l, area){
+  const alc = { k: 'alc', l: 'Vale para', t: 'select', o: ALCANCE(m) };
+  formulario({ titulo: l ? 'Editar função' : area ? `Nova função em ${area}` : 'Nova área', valores: l ? { lab: l.lab } : {}, nota: l ? 'Apagar a função apaga também os nomes já escalados nela, nos meses escolhidos em "Vale para".' : '',
+    campos: [...(l || area ? [] : [{ k: 'area', l: 'Nome da área', req: 1 }]), { k: 'lab', l: 'Nome da função', req: l || area ? 1 : 0 }, alc],
+    onSalvar: async o => { const ar = l?.area || area || txc(o.area), lab = txc(o.lab) || ar;
+      await mudaMeses(mesesDe(m, o.alc), rows => l ? opsNomeFuncao(rows, l.id, lab) : opsFuncao(rows, ar, lab)).catch(e => { throw new Error(erroEsc(e)); }); toast(l ? 'Função atualizada.' : 'Função criada.'); },
+    onApagar: l && (() => mudaMeses(mesesDe(m, new FormData($('gFrm')).get('alc')), rows => opsTiraFuncao(rows, l.id))) });
+}
+
+const ABAS_ESC = [['mes', 'Cultos'], ['pes', 'Pessoas'], ['fun', 'Funções']];
+async function telaEscala(){
+  if (st.em == null) st.em = APP.mesAtual(); st.ea ||= 'mes';
+  const m = st.em, ea = st.ea, veio = telaEscala.v !== `${ea}${m}`; telaEscala.v = `${ea}${m}`;
+  const bt = { mes: ['ecnovo', 'Novo culto'], pes: ['epnova', 'Nova pessoa'], fun: ['efarea', 'Nova área'] }[ea];
+  const topo = cab('Montar escala', ea === 'pes' ? 'Quem aparece na escala e entra no site' : 'O que você muda aqui já aparece para os servos', `<button class="btn pri" data-${bt[0]}>${IC.mais}${bt[1]}</button>`) +
+    `<div class="flt"><div class="seg" role="group" aria-label="Partes da escala">${ABAS_ESC.map(([k, t]) => `<button data-ea="${k}" aria-pressed="${ea === k}">${t}</button>`).join('')}</div>${ea === 'pes' ? '' : `<div class="mnv"><button data-em="-1" aria-label="Mês anterior"${m ? '' : ' disabled'}>‹</button><b>${MESES[m]} ${ANO}</b><button data-em="1" aria-label="Próximo mês"${m < 11 ? '' : ' disabled'}>›</button></div>`}</div>`;
+  if (veio) app().innerHTML = topo + '<div class="carreg">Abrindo a escala…</div>';
+  let g, pes; try { [g, pes] = [await abreMes(m, veio), await lerPessoas(veio)]; if (ea === 'pes' && veio) await todosMeses(); } catch (e) { if (st.v === 'g-escala') app().innerHTML = topo + `<div class="aviso vm">Não consegui abrir a escala: ${esc(erroEsc(e))}.</div>`; telaEscala.v = ''; return; }
+  if (st.v !== 'g-escala' || !location.hash.includes('g-escala') || telaEscala.v !== `${ea}${m}`) return;
+  app().innerHTML = topo + ({ mes: corpoCultos, pes: corpoPessoas, fun: corpoFuncoes })[ea](m, g, pes);
+}
+function corpoCultos(m, g){
+  const falta = cultosQueFaltam(m, g), vagas = c => g.linhas.filter(l => !g.v(l, c)).length;
+  const alerta = (l, c) => { const n = fold(g.v(l, c)); if (!n) return ''; if (g.linhas.filter(x => fold(g.v(x, c)) === n).length > 1) return 'Já está em outra função neste culto'; return foraEm(g.v(l, c), c.data) ? 'Avisou que não pode nesta data' : ''; };
+  const avisos = g.cols.flatMap(c => { const ja = new Set(); return g.linhas.flatMap(l => { const a = alerta(l, c), n = g.v(l, c); if (!a || ja.has(fold(n))) return []; ja.add(fold(n)); return [`<li>${fmtD(c.data).slice(0, 5)}: ${esc(n)}. ${a}.</li>`]; }); });
+  let ult = '';
+  const corpo = g.linhas.map((l, i) => { const nova = fold(l.area) !== fold(ult); ult = l.area; return `${nova ? `<tr class="ar"><th colspan="${g.cols.length + 1}"><span>${esc(l.area)}</span></th></tr>` : ''}<tr><th scope="row">${esc(l.lab || l.area)}</th>${g.cols.map(c => { const v = g.v(l, c), a = alerta(l, c); return `<td><input value="${esc(v)}" data-cel="${c.k}" data-l="${i}" list="escP" aria-label="${esc(rotulo(l))}, ${fmtD(c.data).slice(0, 5)}"${a ? ` class="cf" title="${a}"` : ''} autocomplete="off"></td>`; }).join('')}</tr>`; }).join('');
+  return `<div class="row"><button class="btn" data-epre>${IC.membros}Preencher vagas</button>${falta.length ? `<button class="btn" data-efal>${IC.mais}Incluir ${falta.length} ${falta.length > 1 ? 'cultos que faltam' : 'culto que falta'}</button>` : ''}<a class="btn" href="#enviar">${IC.enviar}Enviar no WhatsApp</a></div>
+  ${avisos.length ? `<div class="aviso"><b>Confira</b><ul class="cfl">${avisos.join('')}</ul></div>` : ''}
+  ${g.cols.length ? `<section class="gcard tabela so-pc"><div class="scroll grade"><table><thead><tr><th></th>${g.cols.map(c => `<th><button data-ec="${c.k}" title="Editar este culto"><b>${DIAS[c.data.getDay()].slice(0, 3)} ${fmtD(c.data).slice(0, 5)}</b><small>${esc(c.tipo || 'Sem nome')}</small></button></th>`).join('')}</tr></thead><tbody>${corpo}</tbody></table></div></section>
+  <p class="note so-pc">Digite direto no quadro. Cada nome é salvo ao sair do campo.</p>
+  <section class="so-cel ecs">${g.cols.map(c => { const v = vagas(c), t = g.linhas.length; return `<button class="gcard ec" data-ec="${c.k}"><span class="dl"><b>${pad(c.data.getDate())}</b>${DIAS[c.data.getDay()].slice(0, 3)}</span><span class="tx"><b>${esc(c.tipo || 'Sem nome')}</b><small>${v === 0 ? 'Completo' : v === t ? 'Ninguém escalado' : `${t - v} de ${t} funções preenchidas`}</small></span>${IC.lapis}</button>`; }).join('')}</section>
+  <datalist id="escP">${pesEsc.map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>` : '<div class="gcard vazio">Este mês ainda não tem cultos. Toque em “Incluir cultos que faltam” para criar todos de uma vez.</div>'}`;
+}
+function corpoPessoas(m, g, pes){
+  const vezes = new Map(), nomes = new Map(); for (const r of edMes.values()){ const x = lerGrade(r); for (const l of x.linhas) for (const c of x.cols){ const n = x.v(l, c); if (n){ vezes.set(fold(n), (vezes.get(fold(n)) || 0) + 1); nomes.set(fold(n), n); } } }
+  const tem = new Set(pes.map(p => fold(p.nome))), fora = [...nomes].filter(([k]) => !tem.has(k)).map(x => x[1]);
+  return `${fora.length ? `<section class="gcard"><h2>Estão na escala, mas não na lista</h2><p class="note">Convidados podem ficar como estão. Quem serve sempre precisa estar na lista para entrar no site.</p><div class="row" style="margin-top:12px">${fora.map(n => `<button class="bl" data-epinc="${esc(n)}">${IC.mais}${esc(n)}</button>`).join('')}</div></section>` : ''}
+  <section class="gcard">${pes.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt')).map(p => `<div class="li"><span class="av2">${esc(iniciais(p.nome))}</span><div class="tx"><b>${esc(p.nome)}</b><small>${(n => `${n} ${n === 1 ? 'vez' : 'vezes'}`)(vezes.get(fold(p.nome)) || 0)} em ${ANO}${p.mins ? ' · ' + esc(p.mins) : ''}</small></div><button class="bl" data-ep="${p.i}">Editar</button></div>`).join('') || '<p class="vazio">Ninguém na lista ainda.</p>'}</section>`;
+}
+function corpoFuncoes(m, g){
+  const areas = [...new Map(g.linhas.map(l => [fold(l.area), l.area])).values()];
+  return `<div class="g2">${areas.map(a => `<section class="gcard"><h2>${esc(a)}</h2>${g.linhas.filter(l => fold(l.area) === fold(a)).map(l => `<div class="li"><div class="tx"><b>${esc(l.lab || l.area)}</b></div><button class="bl" data-ef="${g.linhas.indexOf(l)}">Editar</button></div>`).join('')}<button class="bl" style="margin-top:12px" data-efn="${esc(a)}">${IC.mais}Função</button></section>`).join('')}</div>`;
+}
+async function cliqueEscala(t){
+  const q = k => t.closest(`[data-${k}]`); let b;
+  if (b = q('ea')){ st.ea = b.dataset.ea; if (location.hash !== '#g-escala') location.hash = '#g-escala'; else render(); return; }
+  if (b = q('em')){ st.em = Math.max(0, Math.min(11, st.em + +b.dataset.em)); render(); return; }
+  if (b = q('ec')) return formCulto(st.em, b.dataset.ec);
+  const g = lerGrade(edMes.get(st.em) || []);
+  if (q('ecnovo')) return formNovoCulto(st.em, g);
+  if (q('epnova')) return formPessoa(null);
+  if (q('efarea')) return formFuncao(st.em, null, '');
+  if (b = q('ep')) return formPessoa(pesEsc.find(p => p.i === +b.dataset.ep));
+  if (b = q('epinc')) return formPessoa(null, { nome: b.dataset.epinc });
+  if (b = q('ef')) return formFuncao(st.em, g.linhas[+b.dataset.ef]);
+  if (b = q('efn')) return formFuncao(st.em, null, b.dataset.efn);
+  if (b = q('epre') || q('efal')){ b.disabled = true;
+    try { if (q('epre')) await formPreencher(st.em); else { const m = st.em; await mudaMeses([m], rows => { const x = lerGrade(rows); return opsCultos(rows, cultosQueFaltam(m, x).map(d => ({ data: d, tipo: tipoPadrao(x, d) }))); }); toast('Cultos incluídos.'); render(); } }
+    catch (e) { toast('Não deu certo: ' + erroEsc(e)); } b.disabled = false; }
+}
+async function mudouCelula(i){
+  const m = st.em, g = lerGrade(edMes.get(m)), l = g.linhas[+i.dataset.l], c = g.cols.find(x => x.k === i.dataset.cel), v = txc(i.value), antes = g.v(l, c); if (v === antes) return;
+  i.classList.add('sv');
+  try { await gravaCelulas(m, [{ k: c.k, id: l.id, antes, v }]); i.classList.remove('sv'); i.classList.add('ok'); setTimeout(() => i.classList.remove('ok'), 1200); }
+  catch (e) { toast('Não salvou: ' + erroEsc(e)); i.classList.remove('sv'); if (document.activeElement?.dataset?.cel) i.value = antes; else render(); }
+}
+
+/* programas (página pública) */
+const PRG = [['prog', 'Programa', 'programa'], ['etapa', 'Etapa', 'etapa'], ['ordem', 'Ordem', 'ordem'], ['desc', 'Descrição', 'descri'], ['datas', 'Próximas datas', 'proximas'], ['hora', 'Horário', 'horario'], ['local', 'Local', 'local'], ['como', 'Como participar', 'como'], ['zap', 'WhatsApp de contato', 'whatsapp']];
+let prgs = null;
+async function lerProgramas(){ const rows = await PL.ler('Programas'), cab = (rows[0] || []).map(fold); prgs = rows.slice(1).map((r, i) => ({ i: i + 1, ...Object.fromEntries(PRG.map(([k, , p]) => { const j = cab.findIndex(c => c.startsWith(p)); return [k, j < 0 ? '' : String(r[j] ?? '').trim()]; })) })).filter(p => p.prog); prgs.rows = rows; return prgs; }
+const mudaProgramas = faz => naFila(async () => { await lerProgramas(); await PL.grava([{ aba: 'Programas', ops: faz(prgs) }]); APP.esqueceProgramas(); await lerProgramas(); });
+function formPrograma(p){
+  const igual = q => q.find(x => x.prog === p.prog && x.etapa === p.etapa);
+  formulario({ titulo: p ? 'Editar programa' : 'Nova etapa', valores: p || {}, nota: 'Sem etapa, o texto vira a apresentação do programa.',
+    campos: [{ k: 'prog', l: 'Programa', req: 1, list: [...new Set(prgs.map(x => x.prog))] }, { k: 'etapa', l: 'Etapa', meia: 1 }, { k: 'ordem', l: 'Ordem', t: 'num', meia: 1 }, { k: 'desc', l: 'Descrição', t: 'area' }, { k: 'datas', l: 'Próximas datas', meia: 1 }, { k: 'hora', l: 'Horário', meia: 1 }, { k: 'local', l: 'Local' }, { k: 'como', l: 'Como participar', t: 'area' }, { k: 'zap', l: 'WhatsApp de contato (aparece no site)', t: 'tel' }],
+    onSalvar: o => mudaProgramas(q => { const x = p ? igual(q) : { i: Math.max(1, q.rows.length) }; if (!x) throw new Error('outra pessoa mudou esta lista. Abra de novo');
+      const cb = (q.rows[0] || []).map(fold), ops = []; let fim = cb.length;
+      for (const [k, nome, pre] of PRG){ let j = cb.findIndex(c => c.startsWith(pre)); if (j < 0){ if (!o[k]) continue; j = fim++; ops.push({ cel: [0, j, nome] }); } ops.push({ cel: [x.i, j, o[k]] }); } return ops; }).then(() => toast('Programa salvo.')),
+    onApagar: p && (() => mudaProgramas(q => { const x = igual(q); return x ? [{ del: 'ROWS', i: x.i }] : []; })) });
+}
+
+/* todos os dados: um lugar só para ver, corrigir e apagar qualquer registro */
+const formLivre = k => r => formulario({ titulo: (r ? 'Editar' : 'Novo') + ': ' + TABS[k].titulo, valores: r || {}, campos: TABS[k].cols.map(([c, l]) => ({ k: c, l, t: c === 'data' ? 'date' : c === 'valor' ? 'money' : 'text' })), onSalvar: async o => { await salvar(k, r, o); toast('Salvo.'); }, onApagar: r && apagarReg(r) });
+const FORMS = { membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita, lesc: formEscala, lmus: formMusica, lequ: formEquipe, lind: formInd, lavi: formAvisoLv, dizimos: formLivre('dizimos'), lres: formLivre('lres') };
+const COLS_D = { fin: ['data', 'desc', 'cat', 'valor'], dizimos: ['data', 'pessoa', 'valor', 'origem'], lesc: ['data', 'culto', 'equipe', 'sit'], lres: ['nome', 'resp', 'motivo', 'em'], freq: ['data', 'culto', 'pres', 'obs'], amigos: ['nome', 'data', 'whats', 'sit'], visitas: ['data', 'pessoa', 'resp', 'sit'], membros: ['nome', 'whats', 'mins', 'status'] };
+const nReg = k => { const n = (db.abas[k] || []).length; return `${n} ${n === 1 ? 'registro' : 'registros'}`; };
+const abasDados = () => Object.keys(TABS).filter(k => k !== 'pins' && abaLigada(k));
+async function telaDados(){
+  const k = st.dk;
+  if (k === 'programas'){
+    app().innerHTML = cab('Programas', 'O que aparece na página pública', `<button class="btn" data-dk="">‹ Todos os dados</button><button class="btn pri" data-pgn>${IC.mais}Nova etapa</button>`) + '<div id="dL"><div class="carreg">Abrindo…</div></div>';
+    try { await lerProgramas(); } catch (e) { if ($('dL')) $('dL').innerHTML = `<div class="aviso vm">Não consegui abrir: ${esc(erroEsc(e))}.</div>`; return; }
+    if (st.v === 'g-dados' && st.dk === k && $('dL')) $('dL').innerHTML = `<section class="gcard">${prgs.map((p, i) => `<div class="li"><div class="tx"><b>${esc(p.etapa || p.prog)}</b><small>${p.etapa ? esc(p.prog) : 'Apresentação do programa'}</small></div><button class="bl" data-pg="${i}">Editar</button></div>`).join('') || '<p class="vazio">Nenhum programa ainda.</p>'}</section>`;
+    return;
+  }
+  if (k && TABS[k] && abaLigada(k)){
+    if (['fin', 'dizimos'].includes(k) && !finLiberado()) return telaPin();
+    app().innerHTML = cab(esc(TABS[k].titulo), nReg(k), `<button class="btn" data-dk="">‹ Todos os dados</button><button class="btn pri" data-dn>${IC.mais}Novo</button>`) + `<div class="flt"><input type="search" id="dQ" placeholder="Buscar" aria-label="Buscar" autocomplete="off"></div><section class="gcard tabela" id="dL"></section>`;
+    let lim = 100; const cs = (COLS_D[k] || TABS[k].cols.slice(0, 4).map(c => c[0])).map(c => TABS[k].cols.find(x => x[0] === c));
+    const mostra = (c, v) => /^(data|de|ate|inicio|edata|nasc)$/.test(c) ? fmtD(toDate(v)) || String(v ?? '') : c === 'valor' ? brl(toNum(v)) : String(v ?? '').slice(0, 90);
+    const pinta = () => { const q = fold($('dQ').value), l = (db.abas[k] || []).filter(r => !q || TABS[k].cols.some(([c]) => fold(mostra(c, r[c])).includes(q))).slice().reverse();
+      $('dL').innerHTML = l.length ? `<div class="scroll"><table class="tb"><thead><tr>${cs.map((c, i) => `<th${i > 1 ? ' class="hm"' : ''}>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${l.slice(0, lim).map(r => `<tr tabindex="0" data-ed="${k}:${esc(r._aba)}:${r._linha}">${cs.map((c, i) => `<td class="${i ? '' : 'nm'}${i > 1 ? 'hm' : ''}">${esc(mostra(c[0], r[c[0]]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${l.length > lim ? `<button class="bl" id="dM" style="margin:12px">Mostrar mais (${l.length - lim})</button>` : ''}` : '<p class="vazio" style="padding:20px">Nenhum registro.</p>';
+      if ($('dM')) $('dM').onclick = () => { lim += 200; pinta(); }; };
+    $('dQ').oninput = () => { lim = 100; pinta(); }; pinta(); return;
+  }
+  const li = (at, t, s) => `<button class="lid" ${at}><span><b>${esc(t)}</b><small>${esc(s)}</small></span><i>›</i></button>`, prot = x => ['fin', 'dizimos'].includes(x) && !finLiberado();
+  app().innerHTML = cab('Todos os dados', 'Veja, corrija ou apague qualquer registro sem sair do app') + avisoAbas() + `<div class="g2">
+    <section class="gcard"><h2>Escala</h2>${li('data-ea="mes"', 'Cultos do mês', 'Nomes, datas e cultos')}${li('data-ea="pes"', 'Pessoas', 'Quem serve e onde')}${li('data-ea="fun"', 'Funções', 'Áreas e funções de cada mês')}${ligado('programas') ? li('data-dk="programas"', 'Programas', 'Página pública') : ''}${telaLigada('g-acesso') ? li('data-irpin', 'PINs da escala', 'Zerar o PIN de quem esqueceu') : ''}</section>
+    <section class="gcard"><h2>Gestão</h2>${abasDados().map(x => li(`data-dk="${x}"`, TABS[x].titulo, prot(x) ? 'Pede o PIN do Financeiro' : nReg(x))).join('')}</section></div>
+    ${DEMO ? '' : `<p class="note">Só em último caso: abrir a <a href="https://docs.google.com/spreadsheets/d/${esc(APP.PLANILHA_ID)}/edit" target="_blank" rel="noopener">planilha da escala</a> ou a <a href="${urlGestao()}" target="_blank" rel="noopener">planilha da gestão</a>.</p>`}`;
+}
+async function cliqueDados(t){
+  const q = k => t.closest(`[data-${k}]`); let b;
+  if (b = q('dk')){ st.dk = b.dataset.dk; render(); scrollTo(0, 0); }
+  else if (q('irpin')) location.hash = '#g-acesso';
+  else if (q('dn')) FORMS[st.dk](null);
+  else if (q('pgn')) formPrograma(null);
+  else if (b = q('pg')) formPrograma(prgs[+b.dataset.pg]);
+}
+if (EDITA){
+  const a = $('planilha'); a.href = '#g-escala'; a.removeAttribute('target'); a.textContent = 'Editar escala';
+  a.addEventListener('click', () => { st.em = APP.mesAtual(); st.ea = 'mes'; });
+  document.addEventListener('click', async e => { const b = e.target.closest('[data-edculto]'); if (b && await pronto()){ const m = +b.dataset.edculto.slice(5, 7) - 1; b.disabled = true; try { await abreMes(m, true); await formCulto(m, b.dataset.edculto); } catch (er) { toast('Não abriu: ' + erroEsc(er)); } b.disabled = false; } });
+  app().addEventListener('change', e => { if (e.target.dataset.cel) mudouCelula(e.target); });
+  app().addEventListener('keydown', e => { const i = e.target; if (e.key !== 'Enter' || !i.dataset?.cel) return; e.preventDefault(); const l = [...app().querySelectorAll(`[data-cel="${i.dataset.cel}"]`)]; (l[l.indexOf(i) + 1] || i).focus(); if (l.at(-1) === i) i.blur(); });
+}
+
 async function render(){
   const h = location.hash.slice(1);
   const g = h.startsWith('g-');
@@ -1512,11 +1829,14 @@ app().addEventListener('click', async e => {
   const mv = t.closest('[data-mv]');
   if (mv){ const n = +mv.dataset.mv; const d = new Date(st.y, st.m + n, 1); st.y = d.getFullYear(); st.m = d.getMonth(); return render(); }
   if (st.v === 'g-louvor' && cliqueLouvor(t)) return;
+  if (st.v === 'g-escala' || t.closest('[data-ea]')) return cliqueEscala(t);
+  if (st.v === 'g-dados' && !t.closest('[data-ed]')) return cliqueDados(t);
+  if (t.closest('[data-irprog]')){ st.dk = 'programas'; location.hash = '#g-dados'; return; }
   const nv = t.closest('[data-novo]');
   if (nv) return CRIAR[nv.dataset.novo]();
   const ed = t.closest('[data-ed]');
   if (ed){ const s = ed.dataset.ed, k = s.slice(0, s.indexOf(':')), r = acharA(s.slice(s.indexOf(':') + 1)); if (!r) return;
-    return ({ membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita, lesc: formEscala, lmus: formMusica, lequ: formEquipe, lind: formInd, lavi: formAvisoLv })[k](r); }
+    return FORMS[k](r); }
   const acao = async (b, fn, msg) => { b.disabled = true; try { await fn(); if (msg) toast(msg); render(); } catch (er) { toast('Não salvou: ' + er.message); b.disabled = false; } };
   const cv = t.closest('[data-conv]'); if (cv){ const a = acharA(cv.dataset.conv); return acao(cv, () => salvar('trilha', null, { nome: a.nome, whats: a.whats, origem: 'Visitante', fase: FASES[0], sit: 'Convidado', inicio: fmtD(hoje) }), `${primeiro(a.nome)} entrou na trilha.`); }
   const ts = t.closest('[data-tsit]'); if (ts){ const r = acharA(ts.dataset.tsit); return acao(ts, () => salvar('trilha', r, { sit: ts.dataset.v }), `${primeiro(r.nome)}: ${ts.dataset.v.toLowerCase()}.`); }

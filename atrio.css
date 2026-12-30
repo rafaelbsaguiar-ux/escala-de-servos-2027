@@ -550,3 +550,22 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;font-weight:700
   .side,.topo,.tabs,.noprint,#toast{display:none!important}
   #gApp{padding:0;max-width:none}.gcard,.kpi{box-shadow:none;border:1px solid var(--line);break-inside:avoid}
 }
+
+/* ---------- editar tudo pelo app ---------- */
+.edc{margin-left:auto}.edc svg{width:16px;height:16px}
+.grade{max-height:72dvh}.grade table{border-collapse:separate;border-spacing:0;font-size:14px;width:max-content;min-width:100%}
+.grade thead th{position:sticky;top:0;z-index:2;background:var(--card);padding:4px;border-bottom:1px solid var(--line)}
+.grade thead button{border:0;background:none;border-radius:12px;padding:8px;width:138px;text-align:left;display:grid;gap:2px}.grade thead button:hover{background:var(--pri-s)}
+.grade thead small{font-weight:500;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grade tbody th{position:sticky;left:0;z-index:1;background:var(--card);text-align:left;font-weight:600;padding:2px 14px 2px 8px;white-space:nowrap}
+.grade thead th:first-child{left:0;z-index:3}
+.grade .ar th{padding:16px 8px 6px;color:var(--pri);font-weight:700}.grade .ar span{position:sticky;left:8px}
+.grade td{padding:2px}.grade input{width:138px;min-height:40px;font-size:14.5px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 10px}
+.grade input:hover{border-color:var(--pri-m)}.grade input:focus{background:var(--card);border-color:var(--pri);outline:2px solid var(--pri-m)}
+.grade input.cf{background:var(--warn-s);border-color:var(--warn);color:var(--warn);font-weight:700}.grade input.sv{opacity:.55}.grade input.ok{border-color:var(--ok);background:var(--ok-s)}
+.cfl{margin:6px 0 0;padding-left:18px}
+.ec{display:flex;align-items:center;gap:14px;border:0;width:100%;text-align:left;margin-bottom:12px}.ec .tx{flex:1}.ec .tx b,.ec .tx small{display:block}.ec small{color:var(--mute);margin-top:3px}.ec>svg{color:var(--pri)}
+.sug{display:grid;gap:18px}.sug section{display:grid;gap:8px}.sug h3{font-size:15.5px}.frm .sug label{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center}
+.lid{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:12px 6px;min-height:60px}.gcard h2+.lid{border-top:0}
+.lid span{flex:1}.lid b,.lid small{display:block}.lid small{color:var(--mute);font-size:13.5px}.lid i{color:var(--mute);font-style:normal;font-size:22px}.lid:hover{background:var(--soft)}
+@media(max-width:900px){.cu .ct1:has(.edc){position:relative;padding-right:52px}.edc{position:absolute;right:0;top:0;width:44px;height:44px;padding:0;font-size:0;gap:0;margin:0}.edc svg{width:19px;height:19px;color:var(--pri)}body[data-tela=g-escala] #gApp>.row>.btn{flex:1 1 100%}}
