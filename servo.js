@@ -162,7 +162,7 @@ function tOracao(r){
 /* agenda do servo: o mesmo mês em quadradinhos que a liderança vê. Lê também os quatro meses seguintes, para a lista "Em seguida" */
 const AG = { y: 0, m: 0 };
 function perAg(){
-  if (!AG.y){ const A = +window.APP.ANO || hoje.getFullYear(); AG.y = Math.max(A, hoje.getFullYear()); AG.m = AG.y === hoje.getFullYear() ? hoje.getMonth() : 0; }
+  if (!AG.y){ AG.y = hoje.getFullYear(); AG.m = hoje.getMonth(); }
   const ini = new Date(AG.y, AG.m, 1); ini.setDate(1 - ini.getDay()); const fim = new Date(ini); fim.setDate(fim.getDate() + 160);
   return { k: `${AG.y}-${AG.m}`, ini, q: { de: fmt(ini), ate: fmt(fim) } };
 }
