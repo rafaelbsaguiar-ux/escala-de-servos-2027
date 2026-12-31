@@ -148,7 +148,7 @@ const cabS = (t, p) => `<div class="sv-h"><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}
 const data = (d, on) => `<span class="sv-d${on ? ' on' : ''}"><b>${pad(d.getDate())}</b>${MESES[d.getMonth()].slice(0,3)}</span>`;
 
 function tAniver(r){
-  const y = hoje.getFullYear(), l = r.lista.map(p => { let d = new Date(y, p.m-1, p.d); if (d < hoje) d = new Date(y+1, p.m-1, p.d); return { ...p, q: d }; }).sort((a, b) => a.q - b.q || a.nome.localeCompare(b.nome, 'pt'));
+  const y = hoje.getFullYear(), l = r.lista.map(p => { const em = a => new Date(a, p.m-1, p.d === 29 && p.m === 2 && a % 4 ? 28 : p.d); let d = em(y); if (d < hoje) d = em(y+1); return { ...p, q: d }; }).sort((a, b) => a.q - b.q || a.nome.localeCompare(b.nome, 'pt'));
   if (!l.length) return cabS('Aniversariantes') + '<div class="card empty">Nenhuma data cadastrada ainda.</div>';
   const g = new Map(); for (const p of l){ const k = `${MESES[p.q.getMonth()]} ${p.q.getFullYear()}`; g.set(k, [...(g.get(k) || []), p]); }
   return cabS('Aniversariantes', 'A partir de hoje, na ordem do calendário') + [...g].map(([k, ps]) => `<section class="card sv-s"><h2>${k}</h2>${ps.map(p => `<div class="sv-l">${data(p.q, +p.q === +hoje)}<div><b>${esc(p.nome)}</b><small>${+p.q === +hoje ? 'Hoje! 🎉' : DIAS[p.q.getDay()]}</small></div></div>`).join('')}</section>`).join('');
@@ -159,7 +159,7 @@ function tOracao(r){
 }
 function tAgenda(r){
   const g = new Map(); for (const e of r.lista){ const d = dt(e.data); if (!d) continue; const k = `${MESES[d.getMonth()]} ${d.getFullYear()}`; g.set(k, [...(g.get(k) || []), { ...e, d }]); }
-  return cabS('Agenda', 'Próximos quatro meses') + ([...g].map(([k, es]) => `<section class="card sv-s"><h2>${k}</h2>${es.sort((a, b) => a.d - b.d || a.hora.localeCompare(b.hora)).map(e => `<div class="sv-l">${data(e.d, +e.d === +hoje)}<div><b>${esc(e.titulo)}</b><small>${DIAS[e.d.getDay()]} · ${e.hora || 'Dia todo'}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`).join('')}</section>`).join('') || '<div class="card empty">Nada marcado por enquanto.</div>');
+  return cabS('Agenda', 'Próximos quatro meses') + ([...g].map(([k, es]) => `<section class="card sv-s"><h2>${k}</h2>${es.sort((a, b) => a.d - b.d || a.hora.localeCompare(b.hora)).map(e => `<div class="sv-l">${data(e.d, +e.d === +hoje)}<div><b>${esc(e.titulo)}</b><small>${DIAS[e.d.getDay()]}${e.tipo === 'niver' ? '' : ` · ${e.hora || 'Dia todo'}`}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`).join('')}</section>`).join('') || '<div class="card empty">Nada marcado por enquanto.</div>');
 }
 const infoMus = ms => Object.fromEntries(ms.map(m => [fold(m.nome), m]));
 function tLouvor(r){

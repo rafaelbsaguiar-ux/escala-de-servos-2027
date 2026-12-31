@@ -19,11 +19,11 @@ const LIDER = APP.LIDER || null;
 const MINS = { louvor: ['Louvor', 'Louvor', 'g-louvor'], start_kids: ['Ministério infantil', C.KIDS_NOME || 'Ministério infantil', 'g-kids'], eventos: ['Eventos', 'Eventos', 'g-eventos'], midia: ['Mídia', C.MIDIA_NOME || 'Mídia', 'g-midia'], secretaria: ['Secretaria', 'Secretaria', 'g-agenda', 'g-aniver', 'g-amigos', 'g-trilha'] }; /* [nome na planilha, nome na tela, telas] */
 const minsLigados = () => Object.keys(MINS).filter(m => m === 'secretaria' || ligado(m));
 /* de qual recurso depende cada aba da planilha e cada tela */
-const ABA_REC = { amigos: 'amigos', oracao: 'oracao', fin: 'financeiro', freq: 'frequencia', trilha: 'trilha', cuidado: 'cuidado', visitas: 'cuidado', dizimos: 'importar_imwplus', lesc: 'louvor', lres: 'louvor', lmus: 'louvor', lequ: 'louvor', lind: 'louvor', lavi: 'louvor', lids: 'lideres' };
+const ABA_REC = { amigos: 'amigos', oracao: 'oracao', fin: 'financeiro', freq: 'frequencia', trilha: 'trilha', cuidado: 'cuidado', visitas: 'cuidado', dizimos: 'importar_imwplus', lesc: 'louvor', lres: 'louvor', lmus: 'louvor', lequ: 'louvor', lind: 'louvor', lavi: 'louvor', lids: 'lideres', aniv: 'cadastro_aniversariantes' };
 const TELA_REC = { 'g-amigos': 'amigos', 'g-oracao': 'oracao', 'g-fin': 'financeiro', 'g-freq': 'frequencia', 'g-trilha': 'trilha', 'g-cuidado': 'cuidado', 'g-agenda': 'agenda', 'g-louvor': 'louvor', 'g-lideres': 'lideres' };
 const abaLigada = k => LIDER ? (LIDER.edita.includes(TABS[k].titulo) || LIDER.le.includes(TABS[k].titulo)) && (!ABA_REC[k] || ligado(ABA_REC[k])) : k === 'pins' ? !!PIN_URL || DEMO : !ABA_REC[k] || ligado(ABA_REC[k]) || (k === 'lind' && ligado('midia')); /* as datas avisadas valem para todos os ministérios */
 /* o líder vê, mas não altera (a Secretaria só consulta): somem os botões de mudar */
-const SO_LE = k => !!LIDER && !LIDER.edita.includes(TABS[k].titulo);
+const SO_LE = k => !!LIDER && !LIDER.edita.includes(TABS[k].titulo) || k === 'aniv' && !ligado(ABA_REC.aniv);
 const EDITA = !LIDER && ligado('editar_dados') && (DEMO || !!APP.PLANILHA_ID);
 const telaLigada = h => LIDER ? LIDER.mins.some(m => MINS[m].slice(2).includes(h)) && (!TELA_REC[h] || ligado(TELA_REC[h])) : ['g-escala', 'g-dados'].includes(h) ? EDITA : h === 'g-acesso' ? !!PIN_URL || DEMO : !TELA_REC[h] || ligado(TELA_REC[h]);
 
@@ -88,6 +88,7 @@ const TABS = {
     ['igreja','Pertence a alguma igreja',['pertence']], ['qual','Qual igreja',['qual']], ['como','Como conheceu',['como conheceu']],
     ['necs','Áreas de necessidade',['areas','necessidade']], ['sit','Situação',['situacao','status']], ['resp','Responsável pelo contato',['responsavel']],
     ['obs','Observações',['observ','obs']] ] },
+  aniv: { titulo: 'Aniversariantes', cols: [ ['nome','Nome',['nome']], ['nasc','Nascimento',['nascimento']], ['whats','WhatsApp',['whatsapp']], ['obs','Observações',['observacoes']] ] },
   oracao: { titulo: 'Pedidos de oração', cols: [
     ['data','Data',['data']], ['nome','Nome',['nome']], ['pedido','Pedido',['pedido']], ['area','Área',['area']], ['sit','Situação',['situacao','status']], ['lib','Mostrar aos servos',['mostrar aos servos']] ] },
   fin: { titulo: 'Financeiro', cols: [
@@ -216,6 +217,7 @@ function demoStore(){
       [d(20,mm,yy),'Saída','Manutenção','Reparos e limpeza',Math.round(700*f*f),'Pix'],
       [d(25,mm,yy),'Saída','Missões','Envio para missionário',600,'Transferência']);
   }
+  S['Aniversariantes'] = [TABS.aniv.cols.map(c => c[1]), ['Lívia Campos', nasc(2).slice(0, 5), '(11) 90000-3333', ''], ['Otávio Reis', nasc(8, 1972), '', '']];
   S['PINs da escala'] = [TABS.pins.cols.map(c => c[1]), ['Ana Paula', 'x', d(3)], ['Carla', 'ok:x', d(5)]];
   S['Líderes'] = [TABS.lids.cols.map(c => c[1]), ['Bruno', 'Louvor', d(3)], ['Carla', 'Ministério infantil, Eventos', d(5)]];
   S['Dízimos'] = [TABS.dizimos.cols.map(c => c[1])];
@@ -299,7 +301,7 @@ const lider = {
   async apagarVarias(t, ls){ await this.pede({ op: 'apagar', aba: t, quais: ls.map(l => ({ linha: l, antes: (this.snap[t] || [])[l - 1] || [] })) }); },
   async apagar(t, linha, antes){ await this.pede({ op: 'apagar', aba: t, quais: [{ linha, antes: antes || (this.snap[t] || [])[linha - 1] || [] }] }); },
   async criarAbas(l){ for (const t of l) await this.pede({ op: 'criar', aba: t.titulo, cab: t.cols.map(c => c[1]) }); },
-  async eventos(ini, fim){ return (await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: e.id || '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '' }; }).filter(e => e.ini >= ini && e.ini < fim); }
+  async eventos(ini, fim){ return (await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: e.id || '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '', niver: e.tipo === 'niver' }; }).filter(e => e.ini >= ini && e.ini < fim); }
 };
 const api = DEMO ? demo : LIDER ? lider : real;
 
@@ -431,10 +433,10 @@ const menuMais = () => folha('Menu', `<button class="find fbusca" data-busca>${I
 function sairAdmin(){ $('folha').close(); if (tok) sair(); else { location.href = location.pathname.replace(/\/admin\/?$/i, '/'); } }
 
 /* novo registro: o mesmo menu no botão do computador e no + do celular */
-const NOVOS = [['membro', 'Membro', IC.membros], ['amigo', 'Visitante', IC.coracao, 'amigos'], ['freq', 'Frequência', IC.freq, 'frequencia'], ['lesc', 'Escala de louvor', IC.louvor, 'louvor'], ['oracao', 'Pedido de oração', IC.oracao, 'oracao'], ['visita', 'Visita', IC.cuidado, 'cuidado'], ['entrada', 'Entrada', IC.fin, 'financeiro'], ['saida', 'Saída', IC.fin, 'financeiro']];
-const CRIAR = { membro: () => formMembro(), amigo: () => formAmigo(), oracao: () => formOracao(), entrada: () => formFin(null, 'Entrada'), saida: () => formFin(null, 'Saída'), freq: () => formFreq(), trilha: () => formTrilha(), cuidado: () => formCuidado(), visita: () => formVisita(), lesc: () => formEscala(null) };
+const NOVOS = [['membro', 'Membro', IC.membros], ...(SO_LE('aniv') ? [] : [['aniv', 'Aniversariante', IC.bolo, 'cadastro_aniversariantes', 'secretaria']]), ['amigo', 'Visitante', IC.coracao, 'amigos'], ['freq', 'Frequência', IC.freq, 'frequencia'], ['lesc', 'Escala de louvor', IC.louvor, 'louvor'], ['oracao', 'Pedido de oração', IC.oracao, 'oracao'], ['visita', 'Visita', IC.cuidado, 'cuidado'], ['entrada', 'Entrada', IC.fin, 'financeiro'], ['saida', 'Saída', IC.fin, 'financeiro']];
+const CRIAR = { membro: () => formMembro(), aniv: () => formAniv(), amigo: () => formAmigo(), oracao: () => formOracao(), entrada: () => formFin(null, 'Entrada'), saida: () => formFin(null, 'Saída'), freq: () => formFreq(), trilha: () => formTrilha(), cuidado: () => formCuidado(), visita: () => formVisita(), lesc: () => formEscala(null) };
 const pronto = async () => { if (logado() && !db.carregado) await carregar(); if (logado() && db.carregado) return true; location.hash = '#' + INI; toast('Entre com a conta Google para continuar.'); return false; };
-const menuNovo = async () => { if (await pronto()) folha('Novo registro', (priTela() ? `<button class="btn pri larg so-cel" data-pri-tela>${priTela().innerHTML}</button>` : '') + `<div class="gr">${NOVOS.filter(n => (!LIDER || LIDER.mins.includes(n[3])) && (innerWidth > 900 || n[0] !== priTela()?.dataset.novo) && (!n[3] || ligado(n[3])) && (n[3] !== 'financeiro' || finLiberado())).map(([k, t, ic]) => `<button data-criar="${k}"><i>${ic}</i>${t}</button>`).join('')}</div>`); };
+const menuNovo = async () => { if (await pronto()) folha('Novo registro', (priTela() ? `<button class="btn pri larg so-cel" data-pri-tela>${priTela().innerHTML}</button>` : '') + `<div class="gr">${NOVOS.filter(n => (!LIDER || LIDER.mins.includes(n[4] || n[3])) && (innerWidth > 900 || n[0] !== priTela()?.dataset.novo) && (!n[3] || ligado(n[3])) && (n[3] !== 'financeiro' || finLiberado())).map(([k, t, ic]) => `<button data-criar="${k}"><i>${ic}</i>${t}</button>`).join('')}</div>`); };
 
 /* No celular cada linha mostra só o essencial: o WhatsApp vira um ícone e as outras ações vão para "⋯".
    Os botões originais continuam na página (só ficam escondidos) e são eles que recebem o clique. */
@@ -473,6 +475,7 @@ function listaBusca(){
   for (const n of NAV) if (tem(n[1])) l.push({ ic: n[2], t: n[1], s: 'Abrir tela', f: () => { location.hash = n[0]; } });
   if (q && db.carregado){
     if (!SO_LE('membros')) for (const m of db.abas.membros || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Membresia', f: () => formMembro(m) });
+    for (const m of SO_LE('aniv') ? [] : db.abas.aniv || []) if (tem(m.nome, m.whats)) l.push({ ic: IC.bolo, t: m.nome, s: 'Aniversariantes', f: () => formAniv(m) });
     if (ligado('amigos')) for (const m of db.abas.amigos || []) if (tem(m.nome, m.whats)) l.push({ ic: esc(iniciais(m.nome)), t: m.nome, s: 'Amigos do coração', f: () => { if (!SO_LE('amigos')) return formAmigo(m); st.amPer = 'tudo'; st.amSit = ''; location.hash === '#g-amigos' ? render() : location.hash = '#g-amigos'; } });
     if (ligado('louvor')) for (const m of db.abas.lmus || []) if (tem(m.nome, m.artista)) l.push({ ic: IC.louvor, t: m.nome, s: m.artista || 'Música', f: () => LV.abrirPalco([{ n: String(m.nome), tom: '' }], 0, cifraLv, infoLv()) });
   }
@@ -598,15 +601,45 @@ const novoEvento = () => 'https://calendar.google.com/calendar/render?action=TEM
 const abrirAgenda = () => 'https://calendar.google.com/calendar/r' + (cfg('AGENDA_ID') ? '?cid=' + encodeURIComponent(cfg('AGENDA_ID')) : '');
 
 /* ---------- cálculos ---------- */
+/* aniversários: a data de nascimento dos membros mais a aba "Aniversariantes", que a Secretaria preenche. Quem está nos dois aparece uma vez, com a data da Membresia */
+const bissexto = y => new Date(y, 1, 29).getMonth() === 1;
+const numMes = s => { const f = fold(s).replace(/[^a-z]/g, ''), i = MESES.findIndex(m => fold(m) === f || fold(m).slice(0, 3) === f); return i + 1; }; /* só o nome do mês: “Maria” não é março */
+/* lê a data como a pessoa escreveu: 15/03/1990, 15/03, 15-mar, 15 de março, 1990-03-15 ou a data do Excel. Devolve { d, m, y }, com y 0 quando não há ano */
+function lerNiver(v){
+  if (v === '' || v == null) return null;
+  let d, m, y = 0;
+  if (typeof v === 'number'){ if (v < 366 || v > 80000) return null; const x = toDate(Math.floor(v)); d = x.getDate(); m = x.getMonth() + 1; y = x.getFullYear(); }
+  else { const s = fold(v); let q;
+    if (q = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/)){ y = +q[1]; m = +q[2]; d = +q[3]; }
+    else if (q = s.match(/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{4}|\d{2}))?(?!\d)/)){ d = +q[1]; m = +q[2]; y = q[3] || 0; }
+    else if (q = s.match(/^(\d{1,2})[ºo]?\s*(?:de\s+|[\/.-]\s*)?([a-z]{3,})\.?(?:\s*(?:de\s+|[\/.-]\s*)?(\d{4}|\d{2}))?(?!\d)/)){ d = +q[1]; m = numMes(q[2]); y = q[3] || 0; }
+    else return null;
+    if (typeof y === 'string') y = y.length === 2 ? +y + (+y >= hoje.getFullYear() % 100 ? 1900 : 2000) : +y; }
+  if (y >= hoje.getFullYear() || y <= 1900) y = 0; /* o Excel põe o ano atual em quem digita só dia e mês */
+  return m >= 1 && m <= 12 && d >= 1 && d <= new Date(y || 2000, m, 0).getDate() ? { d, m, y } : null;
+}
+const txNiver = n => `${pad(n.d)}/${pad(n.m)}${n.y ? '/' + n.y : ''}`;
+function comNiver(){
+  const ok = l => (l || []).map(r => ({ r, n: lerNiver(r.nasc) })).filter(x => x.n && String(x.r.nome).trim());
+  const m = ok((db.abas.membros || []).filter(r => !fold(r.status) || ['ativo', 'afastado'].includes(fold(r.status)))), ja = new Set(m.map(x => fold(x.r.nome)));
+  return m.concat(ok(db.abas.aniv).filter(x => !ja.has(fold(x.r.nome))));
+}
+/* agenda completa: Google Agenda mais os aniversários. Para o líder, os dois já vêm juntos do Apps Script */
+async function agendaToda(ini, fim){
+  const es = await eventos(ini, fim); if (!es || !ligado('cadastro_aniversariantes')) return es;
+  if (LIDER && !DEMO) return es.slice().sort((a, b) => a.ini - b.ini);
+  const ja = a => es.some(e => +new Date(e.ini.getFullYear(), e.ini.getMonth(), e.ini.getDate()) === +a.d && /niver/.test(fold(e.titulo)) && fold(e.titulo).includes(fold(primeiro(a.r.nome)))); /* já marcado à mão no Google */
+  return [...es, ...aniversariantes(ini, Math.round((fim - ini) / 864e5)).filter(a => !ja(a)).map(a => ({ id: '', titulo: 'Aniversário de ' + a.r.nome, ini: a.d, dia: true, local: '', link: '', desc: '', niver: true }))].sort((a, b) => a.ini - b.ini);
+}
+const celNiver = t => `<span class="ev niv" title="${esc(t)}">${IC.bolo}${esc(t.replace(/^Aniversário de /, ''))}</span>`;
+const notaNiver = n => n ? `<p class="note" style="margin-top:6px">+ ${n} ${n > 1 ? 'aniversários' : 'aniversário'}</p>` : '';
 function aniversariantes(ini, dias){
-  const out = [];
-  for (const r of (db.abas.membros || [])){
-    if (fold(r.status) && !['ativo', 'afastado'].includes(fold(r.status))) continue;
-    const n = toDate(r.nasc); if (!n) continue;
-    for (let k = 0; k < dias; k++){ const d = new Date(ini); d.setDate(d.getDate() + k);
-      if (d.getDate() === n.getDate() && d.getMonth() === n.getMonth()){ out.push({ r, d, idade: n.getFullYear() > 1900 ? d.getFullYear() - n.getFullYear() : null }); break; } }
+  const out = [], fim = new Date(ini); fim.setDate(fim.getDate() + dias);
+  for (const { r, n } of comNiver()) for (let y = ini.getFullYear(); y <= fim.getFullYear(); y++){
+    const d = new Date(y, n.m - 1, n.d === 29 && n.m === 2 && !bissexto(y) ? 28 : n.d);
+    if (d >= ini && d < fim) out.push({ r, d, idade: n.y ? y - n.y : null });
   }
-  return out.sort((a, b) => a.d - b.d);
+  return out.sort((a, b) => a.d - b.d || String(a.r.nome).localeCompare(String(b.r.nome), 'pt'));
 }
 function finMes(y, m){
   const l = (db.abas.fin || []).filter(r => mesmoMes(toDate(r.data), y, m));
@@ -729,7 +762,7 @@ async function telaPainel(){
   const es = await eventos(hoje, fim); if (st.v !== 'g-painel' || !$('pEv')) return;
   $('pEv').innerHTML = !es ? `<p class="vazio">${esc(ev.erro || 'Agenda indisponível.')}</p>` : es.length ? es.slice(0, 4).map(itemEv).join('') : '<p class="vazio">Nada nos próximos 30 dias.</p>';
 }
-const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b>${MESES[e.ini.getMonth()].slice(0,3)}</span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]} · ${hora(e)}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
+const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b>${MESES[e.ini.getMonth()].slice(0,3)}</span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]}${e.niver ? '' : ` · ${hora(e)}`}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
 
 /* MEMBRESIA */
 function telaMembros(){
@@ -757,11 +790,150 @@ function listaMembros(){
 
 /* ANIVERSARIANTES */
 function telaAniver(){
-  const ini = new Date(st.y, st.m, 1), dias = new Date(st.y, st.m + 1, 0).getDate();
+  const ini = new Date(st.y, st.m, 1), dias = new Date(st.y, st.m + 1, 0).getDate(), cad = !SO_LE('aniv');
   const l = aniversariantes(ini, dias);
-  app().innerHTML = cab('Aniversariantes', `${l.length} em ${MESES[st.m].toLowerCase()}`, mnav(`${MESES[st.m]} ${st.y}`)) + `
-  <section class="gcard">${l.length ? l.map(a => { const hj = a.d.getTime() === hoje.getTime(); return `<div class="li"><span class="dt${hj ? ' on' : ''}"><b>${pad(a.d.getDate())}</b>${DIAS[a.d.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${hj ? '<strong style="color:var(--pri)">Hoje · </strong>' : ''}${LIDER ? DIAS[a.d.getDay()] : `${a.idade ? `${a.idade} anos` : 'Idade não informada'}${a.r.mins ? ' · ' + esc(a.r.mins) : ''}`}</small></div>${LIDER ? '' : lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns')}</div>`; }).join('')
-    : '<p class="vazio">Nenhum aniversariante neste mês. Confira se a data de nascimento está preenchida na Membresia.</p>'}</section>`;
+  const item = a => { const hj = a.d.getTime() === hoje.getTime(), z = !LIDER || a.r._k === 'aniv' ? lnk(zap(a.r.whats, msgAniver(a.r.nome)), 'Parabéns') : '';
+    return `<div class="li"><span class="dt${hj ? ' on' : ''}"><b>${pad(a.d.getDate())}</b>${DIAS[a.d.getDay()].slice(0,3)}</span><div class="tx"><b>${esc(a.r.nome)}</b><small>${hj ? '<strong style="color:var(--pri)">Hoje · </strong>' : ''}${LIDER ? DIAS[a.d.getDay()] : `${a.idade ? `${a.idade} anos` : 'Idade não informada'}${a.r.mins ? ' · ' + esc(a.r.mins) : ''}`}</small></div>${z}${cad && !SO_LE(a.r._k) ? `<button class="bl" data-ed="${a.r._k}:${esc(a.r._aba)}:${a.r._linha}">Editar</button>` : ''}</div>`; };
+  app().innerHTML = cab('Aniversariantes', `${l.length} em ${MESES[st.m].toLowerCase()}`, mnav(`${MESES[st.m]} ${st.y}`) + (cad ? `<button class="btn" id="anImp">${IC.planilha}Importar planilha</button><button class="btn pri" data-novo="aniv">${IC.mais}Novo aniversariante</button>` : '')) + avisoAbas() + `
+  <section class="gcard">${l.length ? l.map(item).join('') : `<p class="vazio">Nenhum aniversariante neste mês. ${cad ? 'Cadastre um por um ou importe uma planilha com todos.' : 'Confira se a data de nascimento está preenchida na Membresia.'}</p>`}</section>
+  ${cad && ligado('agenda') ? '<p class="note">Os aniversários aparecem sozinhos na Agenda e na agenda de Eventos.</p>' : ''}`;
+  if (cad) $('anImp').onclick = importarAniv;
+}
+/* quem já tem data, menos o próprio registro que está sendo editado */
+const niverDe = (nome, fora) => comNiver().find(x => fold(x.r.nome) === fold(nome) && !(fora && x.r._k === 'aniv' && x.r._linha === fora._linha));
+function formAniv(r){
+  const n = r && lerNiver(r.nasc), M = n ? n.m : (st.v === 'g-aniver' ? st.m : hoje.getMonth()) + 1;
+  formulario({ titulo: r ? 'Editar aniversariante' : 'Novo aniversariante', nota: 'O ano e o WhatsApp são opcionais. Na agenda aparece só o nome, no dia.',
+    valores: { nome: r?.nome, dia: n ? String(n.d) : '', mes: MESES[M - 1], ano: n?.y || '', whats: r?.whats, obs: r?.obs },
+    campos: [{ k: 'nome', l: 'Nome completo', req: 1 }, { k: 'dia', l: 'Dia', t: 'select', o: ['', ...Array.from({ length: 31 }, (_, i) => String(i + 1))], req: 1, meia: 1 }, { k: 'mes', l: 'Mês', t: 'select', o: MESES, meia: 1 },
+      { k: 'ano', l: 'Ano de nascimento', t: 'num', meia: 1 }, { k: 'whats', l: 'WhatsApp', t: 'tel', meia: 1 }, { k: 'obs', l: 'Observações', t: 'area' }],
+    onSalvar: async o => {
+      const m = MESES.indexOf(o.mes) + 1, a = +o.ano || 0;
+      if (a && (a <= 1900 || a > hoje.getFullYear())) throw new Error('confira o ano, com quatro números.');
+      if (+o.dia > new Date(a || 2000, m, 0).getDate()) throw new Error(`${o.mes.toLowerCase()} não tem dia ${o.dia}${a && m === 2 ? ' em ' + a : ''}.`);
+      const ja = niverDe(o.nome, r); if (ja) throw new Error(`${o.nome} já está na lista, em ${pad(ja.n.d)}/${pad(ja.n.m)}.`);
+      await salvar('aniv', r, { nome: o.nome, nasc: txNiver({ d: +o.dia, m, y: a }), whats: o.whats, obs: o.obs });
+      ev.cache.clear(); if (st.v === 'g-aniver') st.m = m - 1; toast(r ? 'Aniversariante atualizado.' : 'Aniversariante cadastrado.');
+    }, onApagar: r && (async () => { await apagarReg(r)(); ev.cache.clear(); }) });
+}
+
+/* ---------- importar aniversariantes: Excel, CSV ou colar da planilha ----------
+   O arquivo é lido no próprio aparelho. Nada é gravado antes de a pessoa conferir. */
+async function abreZip(buf){
+  const v = new DataView(buf), u8 = new Uint8Array(buf), arq = {}; let f = buf.byteLength - 22;
+  while (f >= 0 && v.getUint32(f, true) !== 0x06054b50) f--;
+  if (f < 0) throw new Error('não consegui abrir esse arquivo. Salve como .xlsx ou .csv.');
+  let p = v.getUint32(f + 16, true);
+  for (let n = v.getUint16(f + 10, true); n > 0 && v.getUint32(p, true) === 0x02014b50; n--){
+    const met = v.getUint16(p + 10, true), tam = v.getUint32(p + 20, true), ln = v.getUint16(p + 28, true), i = v.getUint32(p + 42, true);
+    arq[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + ln))] = async () => { const a = i + 30 + v.getUint16(i + 26, true) + v.getUint16(i + 28, true), d = u8.subarray(a, a + tam);
+      return new TextDecoder().decode(met ? await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() : d); };
+    p += 46 + ln + v.getUint16(p + 30, true) + v.getUint16(p + 32, true); }
+  return arq;
+}
+/* devolve as abas da planilha: [{ nome, linhas }] */
+async function lerXlsx(buf){
+  const z = await abreZip(buf), xml = async n => z[n] ? new DOMParser().parseFromString(await z[n](), 'application/xml') : null, tags = (e, t) => e ? [...e.getElementsByTagNameNS('*', t)] : [];
+  const wb = await xml('xl/workbook.xml'); if (!wb) throw new Error('esse arquivo não é uma planilha do Excel.');
+  const texto = e => tags(e, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const comuns = tags(await xml('xl/sharedStrings.xml'), 'si').map(texto), rel = Object.fromEntries(tags(await xml('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+  const d1904 = /^(1|true)$/.test(tags(wb, 'workbookPr')[0]?.getAttribute('date1904') || '') ? 1462 : 0, abas = [];
+  for (const s of tags(wb, 'sheet')){
+    const alvo = rel[s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id')] || '', doc = await xml(alvo[0] === '/' ? alvo.slice(1) : 'xl/' + alvo); if (!doc) continue;
+    abas.push({ nome: s.getAttribute('name'), linhas: tags(doc, 'row').map(r => { const l = []; for (const c of tags(r, 'c')){
+      const ref = (c.getAttribute('r') || '').match(/^[A-Z]+/), j = ref ? [...ref[0]].reduce((a, x) => a * 26 + x.charCodeAt(0) - 64, 0) - 1 : l.length, t = c.getAttribute('t'), v = tags(c, 'v')[0]?.textContent ?? '';
+      l[j] = t === 's' ? comuns[+v] ?? '' : t === 'inlineStr' ? texto(c) : t === 'e' ? '' : t === 'str' || t === 'd' || v === '' ? v : +v + (+v > 366 ? d1904 : 0); }
+      return Array.from(l, x => x ?? ''); }) }); }
+  return abas;
+}
+function lerTexto(t){
+  t = t.replace(/^\ufeff/, ''); const l0 = t.split(/\r?\n/).slice(0, 10).join('\n'), n = c => l0.split(c).length, sep = ['\t', ';', ','].sort((a, b) => n(b) - n(a))[0], linhas = [[]]; let c = '', asp = false;
+  for (let i = 0; i < t.length; i++){ const x = t[i];
+    if (asp){ if (x !== '"') c += x; else if (t[i + 1] === '"'){ c += '"'; i++; } else asp = false; }
+    else if (x === '"' && !c.trim()){ asp = true; c = ''; }
+    else if (x === sep){ linhas.at(-1).push(c); c = ''; }
+    else if (x === '\n'){ linhas.at(-1).push(c); c = ''; linhas.push([]); }
+    else if (x !== '\r') c += x; }
+  linhas.at(-1).push(c); return [{ nome: '', linhas }];
+}
+async function lerArquivo(f){
+  if (f.size > 8e6) throw new Error('o arquivo é grande demais. Deixe só a lista de aniversariantes.');
+  const b = await f.arrayBuffer(), u = new Uint8Array(b);
+  if (u[0] === 0x50 && u[1] === 0x4b) return lerXlsx(b);
+  if (u[0] === 0xd0 && u[1] === 0xcf) throw new Error('esse é o formato antigo do Excel (.xls). Abra e salve como .xlsx.');
+  if (!/\.(csv|tsv|txt)$/i.test(f.name)) throw new Error('envie um arquivo .xlsx ou .csv.');
+  let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { t = new TextDecoder('windows-1252').decode(b); }
+  return lerTexto(t);
+}
+/* acha as colunas pelo título. Sem título, procura em cada linha um nome e uma data */
+function acharNivers(abas){
+  const out = [], tx = v => String(v ?? '').replace(/\s+/g, ' ').trim(), temNome = v => typeof v !== 'number' && /[a-z]{2}/.test(fold(v)) && !lerNiver(v);
+  const C1 = { nome: /^(nome|aniversariantes?$|membros?$|pessoas?$|irmaos?$)/, nasc: /nasc|^aniversario|niver$|^data$/, dia: /^dia$/, mes: /^mes$/, ano: /^ano$/, whats: /whats|celular|telefone|^fone/ };
+  for (const { nome: aba, linhas } of abas){
+    let col = null, ini = 0, achou = false; const doMes = numMes(aba);
+    for (let i = 0; i < Math.min(15, linhas.length); i++){ const f = linhas[i].map(x => fold(x)), c = Object.fromEntries(Object.entries(C1).map(([k, re]) => [k, f.findIndex(x => re.test(x))]));
+      if (c.nome >= 0 && (c.nasc >= 0 || c.dia >= 0)){ col = c; ini = i + 1; break; } }
+    linhas.slice(ini).forEach((l, i) => {
+      if (!l.some(x => tx(x))) return; let nome, v, n, whats = '';
+      if (col){ nome = tx(l[col.nome]); whats = col.whats >= 0 ? tx(l[col.whats]) : ''; v = col.nasc >= 0 ? l[col.nasc] : '';
+        if (typeof v === 'string' && /^\d{5}$/.test(v.trim())) v = +v;
+        n = lerNiver(v); if (!n && col.dia >= 0){ const dia = l[col.dia], mes = col.mes >= 0 ? l[col.mes] : doMes; v = tx(dia) && [dia, mes].map(tx).filter(Boolean).join('/');
+          n = lerNiver(dia) || lerNiver(`${tx(dia)}/${+mes || numMes(mes)}/${col.ano >= 0 && /^\d{4}$/.test(tx(l[col.ano])) ? tx(l[col.ano]) : ''}`.replace(/\/$/, '')); }
+        if (!nome && !tx(v)) return; }
+      else { const cs = l.filter(x => tx(x)); nome = tx(cs.find(temNome)); v = cs.find(x => lerNiver(x)); n = lerNiver(v);
+        if (!n && cs.length === 1){ const s = tx(cs[0]), q = s.match(/^(.*?[A-Za-zÀ-ÿ.])[\s:,–(-]+(\d{1,2}\s*(?:[\/.-]\s*\d|de\s|[\/.-]?\s*[a-zç]{3}).*)$/i); if (q){ n = lerNiver(q[2]); if (n) nome = q[1]; } }
+        else if (n && cs.length === 1){ nome = tx(cs[0]).replace(/^\d{1,2}[ºo]?\s*(?:[\/.-]\s*\d{1,2}(?:\s*[\/.-]\s*\d{2,4})?|(?:de\s+|[\/.-]\s*)?[a-zç]{3,}\.?(?:\s*(?:de\s+|[\/.-]\s*)?\d{2,4})?)[\s:,–-]*/i, ''); }
+        if (!n && cs.length === 1 && (!achou || /:$/.test(tx(cs[0])) || numMes(cs[0]))) return; /* título da lista ou nome do mês */
+        if (!n) v = cs.find(x => tx(x) !== nome); else achou = true; }
+      out.push({ nome, n, whats, onde: `${aba && abas.length > 1 ? aba + ', ' : ''}linha ${ini + i + 1}`, v: typeof v === 'number' ? String(v) : tx(v) });
+    });
+  }
+  return out;
+}
+function separaNivers(l){
+  const r = { novos: [], ja: [], dif: [], erro: [] }, vistos = new Map(comNiver().map(x => [fold(x.r.nome), x.n]));
+  for (const x of l){
+    if (!/[a-z]/.test(fold(x.nome))){ r.erro.push({ ...x, p: 'falta o nome' }); continue; }
+    if (!x.n){ r.erro.push({ ...x, p: x.v ? `não entendi a data “${x.v}”` : 'falta a data' }); continue; }
+    const k = fold(x.nome), a = vistos.get(k);
+    if (!a){ vistos.set(k, x.n); r.novos.push(x); } else (a.d === x.n.d && a.m === x.n.m ? r.ja : r.dif).push({ ...x, a });
+  }
+  return r;
+}
+function importarAniv(){
+  let r = null, vez = 0;
+  $('gFrm').innerHTML = `<button type="button" class="x" data-fechar aria-label="Fechar">×</button><h2 id="gDlgT">Importar aniversariantes</h2>
+    <p class="note">A planilha precisa ter uma coluna com o nome e outra com a data do aniversário. O ano é opcional.</p>
+    <label class="solta-arq">${IC.planilha}<span id="anNome">Escolher planilha (Excel ou CSV)</span><input type="file" id="anF" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+    <label for="anT">Ou copie as colunas da planilha e cole aqui<textarea id="anT" placeholder="Ana Paula Souza    15/03/1990&#10;Bruno Lima    22/07"></textarea></label>
+    <div id="anP" class="vis" aria-live="polite"></div>
+    <div class="bt"><button type="button" class="bl" data-fechar>Cancelar</button><button type="submit" class="btn pri" id="anOk" data-ok disabled>Adicionar</button></div>`;
+  $('gFrm').onclick = e => { if (e.target.closest('[data-fechar]')) $('gDlg').close(); };
+  const ul = (t, l, f, aberto) => l.length ? `<details${aberto ? ' open' : ''}><summary>${t}</summary><ul class="nvl">${l.map(x => `<li>${f(x)}</li>`).join('')}</ul></details>` : '';
+  const n1 = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+  const mostra = async ler => {
+    const eu = ++vez; let html = ''; r = null; $('anOk').disabled = true; $('anOk').textContent = 'Adicionar'; $('anP').innerHTML = '<p class="note">Lendo…</p>';
+    try { const l = acharNivers(await ler()); if (eu !== vez) return;
+      if (!l.length) throw new Error('não encontrei nomes com data de aniversário.');
+      r = separaNivers(l);
+      html = ul(n1(r.novos.length, 'pessoa nova', 'pessoas novas'), r.novos, x => `<b>${pad(x.n.d)}/${pad(x.n.m)}</b>${esc(x.nome)}`, r.novos.length <= 8)
+        + ul(`${n1(r.erro.length, 'linha', 'linhas')} para corrigir, não ${r.erro.length === 1 ? 'entra' : 'entram'}`, r.erro, x => `${esc(x.nome || 'Sem nome')}: ${esc(x.p)} (${esc(x.onde)})`, true)
+        + ul(`${n1(r.dif.length, 'nome já existe', 'nomes já existem')} com outra data, não ${r.dif.length === 1 ? 'muda' : 'mudam'}`, r.dif, x => `${esc(x.nome)}: na lista está ${pad(x.a.d)}/${pad(x.a.m)}, na planilha ${pad(x.n.d)}/${pad(x.n.m)}`, true)
+        + (r.ja.length ? `<p class="note">${n1(r.ja.length, 'pessoa já estava', 'pessoas já estavam')} na lista e não ${r.ja.length === 1 ? 'será repetida' : 'serão repetidas'}.</p>` : '');
+      $('anOk').disabled = !r.novos.length; if (r.novos.length) $('anOk').textContent = `Adicionar ${r.novos.length}`;
+    } catch (er) { if (eu !== vez) return; html = `<div class="aviso vm">Não deu certo: ${esc(er.message || 'não consegui ler')}</div>`; }
+    $('anP').innerHTML = html;
+  };
+  $('anF').onchange = e => { const f = e.target.files[0]; if (!f) return; $('anNome').textContent = f.name; $('anT').value = ''; mostra(() => lerArquivo(f)); };
+  let esp; $('anT').oninput = e => { clearTimeout(esp); const v = e.target.value; $('anF').value = ''; $('anNome').textContent = 'Escolher planilha (Excel ou CSV)'; if (!v.trim()){ vez++; r = null; $('anP').innerHTML = ''; $('anOk').disabled = true; $('anOk').textContent = 'Adicionar'; return; } $('anOk').disabled = true; esp = setTimeout(() => mostra(async () => lerTexto(v)), 350); };
+  dlgSalvar = async () => {
+    const b = $('anOk'); if (b.disabled || !r?.novos.length) return; let l = r.novos; b.disabled = true; b.textContent = 'Adicionando…';
+    /* relê antes: se uma tentativa anterior gravou uma parte, ela não se repete */
+    try { await carregar(true); l = separaNivers(l).novos; if (l.length) await incluirMuitos('aniv', l.map(x => ({ nome: x.nome.slice(0, 120), nasc: txNiver(x.n), whats: x.whats.slice(0, 40) }))); await carregar(true); ev.cache.clear();
+      $('gDlg').close(); toast(`${n1(l.length, 'aniversariante adicionado', 'aniversariantes adicionados')}.`); render(); }
+    catch (er) { toast('Não adicionou: ' + er.message); b.disabled = false; b.textContent = 'Tentar de novo'; }
+  };
+  $('gDlg').showModal();
 }
 
 /* AMIGOS DO CORAÇÃO */
@@ -937,7 +1109,7 @@ function telaLideres(){
   const li = r => { const p = pt(r.nome); return `<div class="li"><i class="av2">${esc(iniciais(r.nome))}</i><div class="tx"><b>${esc(r.nome)}</b><small>${esc(nomesMin(r) || 'Nenhum ministério marcado')}</small></div><span class="tag ${p === 'ok' ? 'ok' : p ? 'az' : 'am'}">${p === 'ok' ? 'Acesso ativo' : p ? 'Falta o primeiro acesso' : 'Falta enviar o PIN'}</span><button class="btn${p ? '' : ' pri'}" data-lidpin="${esc(r.nome)}">${p ? 'Novo PIN' : 'Criar PIN'}</button><button class="bl" data-ed="lids:${esc(r._aba)}:${r._linha}">Editar</button></div>`; };
   app().innerHTML = cab('Líderes', 'Quem cuida de cada ministério pelo app', `<button class="btn pri" data-novolider>${IC.mais}Novo líder</button>`) + avisoAbas() + `
   <section class="gcard">${l.map(li).join('') || '<p class="vazio">Nenhum líder ainda. Toque em “Novo líder” e escolha a pessoa e o ministério.</p>'}</section>
-  <section class="gcard"><h2>O que cada um pode fazer</h2>${minsLigados().map(m => `<p class="note"><b>${esc(MINS[m][1])}:</b> ${m === 'secretaria' ? `só vê ${esc(PODE_SEC())}` : `edita ${PODE[m]}`}.</p>`).join('')}<p class="note">Financeiro, membresia, pedidos de oração e PINs continuam só com o administrador.</p></section>`;
+  <section class="gcard"><h2>O que cada um pode fazer</h2>${minsLigados().map(m => `<p class="note"><b>${esc(MINS[m][1])}:</b> ${m === 'secretaria' ? `${ligado('cadastro_aniversariantes') ? 'cadastra aniversariantes. O resto só consulta: ' : 'só vê '}${esc(PODE_SEC())}` : `edita ${PODE[m]}`}.</p>`).join('')}<p class="note">Financeiro, membresia, pedidos de oração e PINs continuam só com o administrador.</p></section>`;
   app().querySelector('[data-novolider]').onclick = () => formLider(null);
   app().querySelectorAll('[data-lidpin]').forEach(b => b.onclick = () => formPin(b.dataset.lidpin));
 }
@@ -1339,13 +1511,13 @@ async function telaAgenda(){
   const ano = st.agModo === 'ano';
   const ini = ano ? new Date(y, 0, 1) : new Date(y, m, 1), fim = ano ? new Date(y + 1, 0, 1) : new Date(y, m + 1, 1);
   app().innerHTML = cab('Agenda', ano ? `Planejamento de ${y}` : `${MESES[m]} de ${y}`, `<div class="seg" role="group" aria-label="Visão"><button data-ag="mes" aria-pressed="${!ano}">Mês</button><button data-ag="ano" aria-pressed="${ano}">Ano</button></div>${ano ? `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>` : mnav(`${MESES[m]} ${y}`)}${LIDER ? '' : lnk(novoEvento(), 'Novo evento', 'btn pri', IC.mais) + lnk(abrirAgenda(), 'Google Agenda', 'btn', IC.ext)}`) + `<div id="agC" class="carreg">Carregando a agenda…</div>`;
-  const es = await eventos(ini, fim);
+  const es = await agendaToda(ini, fim);
   if (st.v !== 'g-agenda' || !$('agC')) return;
   const c = $('agC'); c.className = '';
   if (!es){ c.innerHTML = `<div class="aviso vm">${esc(ev.erro)}</div>`; return; }
   if (ano){
-    c.innerHTML = `<div class="ano">${MESES.map((nm, i) => { const l = es.filter(e => e.ini.getMonth() === i); const esp = l.filter(e => !/^culto/i.test(fold(e.titulo)));
-      return `<section class="gcard"><h3><a href="#" data-irmes="${i}" style="color:inherit;text-decoration:none">${nm}</a><span class="note">${l.length} eventos</span></h3><ul>${(esp.length ? esp : l).slice(0, 8).map(e => `<li><b>${pad(e.ini.getDate())}</b><span>${esc(e.titulo)}</span></li>`).join('') || '<li class="note">Nada marcado.</li>'}${(esp.length ? esp : l).length > 8 ? `<li class="note">+ ${(esp.length ? esp : l).length - 8} eventos</li>` : ''}</ul>${esp.length && esp.length < l.length ? `<p class="note" style="margin-top:6px">+ ${l.length - esp.length} cultos regulares</p>` : ''}</section>`; }).join('')}</div>`;
+    c.innerHTML = `<div class="ano">${MESES.map((nm, i) => { const l = es.filter(e => e.ini.getMonth() === i); const nv = l.filter(e => e.niver).length, ev2 = l.filter(e => !e.niver), esp = ev2.filter(e => !/^culto/i.test(fold(e.titulo)));
+      return `<section class="gcard"><h3><a href="#" data-irmes="${i}" style="color:inherit;text-decoration:none">${nm}</a><span class="note">${ev2.length} eventos</span></h3><ul>${(esp.length ? esp : ev2).slice(0, 8).map(e => `<li><b>${pad(e.ini.getDate())}</b><span>${esc(e.titulo)}</span></li>`).join('') || '<li class="note">Nada marcado.</li>'}${(esp.length ? esp : ev2).length > 8 ? `<li class="note">+ ${(esp.length ? esp : ev2).length - 8} eventos</li>` : ''}</ul>${esp.length && esp.length < ev2.length ? `<p class="note" style="margin-top:6px">+ ${ev2.length - esp.length} cultos regulares</p>` : ''}${notaNiver(nv)}</section>`; }).join('')}</div>`;
     return;
   }
   const pri = new Date(y, m, 1 - new Date(y, m, 1).getDay());
@@ -1354,10 +1526,10 @@ async function telaAgenda(){
     const d = new Date(pri); d.setDate(pri.getDate() + k);
     if (k >= 35 && d.getMonth() !== m) break;
     const l = es.filter(e => e.ini.getFullYear() === d.getFullYear() && e.ini.getMonth() === d.getMonth() && e.ini.getDate() === d.getDate());
-    cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${d.getTime() === hoje.getTime() ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.map(e => `<a class="ev${e.dia ? ' dia' : ''}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ''} title="${esc(e.titulo)} · ${hora(e)}">${e.dia ? '' : hora(e) + ' '}${esc(e.titulo)}</a>`).join('')}</div>`;
+    cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${d.getTime() === hoje.getTime() ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.map(e => e.niver ? celNiver(e.titulo) : `<a class="ev${e.dia ? ' dia' : ''}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ''} title="${esc(e.titulo)} · ${hora(e)}">${e.dia ? '' : hora(e) + ' '}${esc(e.titulo)}</a>`).join('')}</div>`;
   }
   c.innerHTML = `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section>
-    <section class="gcard"><h2>Eventos de ${MESES[m].toLowerCase()}<span class="n">${es.length}</span></h2><div class="evl">${es.length ? es.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
+    <section class="gcard"><h2>${es.some(e => e.niver) ? 'Eventos e aniversários' : 'Eventos'} de ${MESES[m].toLowerCase()}<span class="n">${es.length}</span></h2><div class="evl">${es.length ? es.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
 }
 
 /* =========================== LOUVOR =========================== */
@@ -1852,7 +2024,7 @@ function formPrograma(p){
 
 /* todos os dados: um lugar só para ver, corrigir e apagar qualquer registro */
 const formLivre = k => r => formulario({ titulo: (r ? 'Editar' : 'Novo') + ': ' + TABS[k].titulo, valores: r || {}, campos: TABS[k].cols.map(([c, l]) => ({ k: c, l, t: c === 'data' ? 'date' : c === 'valor' ? 'money' : 'text' })), onSalvar: async o => { await salvar(k, r, o); toast('Salvo.'); }, onApagar: r && apagarReg(r) });
-const FORMS = { membros: formMembro, amigos: formAmigo, oracao: formOracao, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita, lesc: formEscala, lmus: formMusica, lequ: formEquipe, lind: formInd, lavi: formAvisoLv, dizimos: formLivre('dizimos'), lres: formLivre('lres'), lids: r => formLider(r) };
+const FORMS = { membros: formMembro, amigos: formAmigo, oracao: formOracao, aniv: formAniv, fin: formFin, freq: formFreq, trilha: formTrilha, cuidado: formCuidado, visitas: formVisita, lesc: formEscala, lmus: formMusica, lequ: formEquipe, lind: formInd, lavi: formAvisoLv, dizimos: formLivre('dizimos'), lres: formLivre('lres'), lids: r => formLider(r) };
 const COLS_D = { fin: ['data', 'desc', 'cat', 'valor'], dizimos: ['data', 'pessoa', 'valor', 'origem'], lesc: ['data', 'culto', 'equipe', 'sit'], lres: ['nome', 'resp', 'motivo', 'em'], freq: ['data', 'culto', 'pres', 'obs'], amigos: ['nome', 'data', 'whats', 'sit'], visitas: ['data', 'pessoa', 'resp', 'sit'], membros: ['nome', 'whats', 'mins', 'status'] };
 const nReg = k => { const n = (db.abas[k] || []).length; return `${n} ${n === 1 ? 'registro' : 'registros'}`; };
 const abasDados = () => Object.keys(TABS).filter(k => k !== 'pins' && abaLigada(k));
@@ -1868,7 +2040,7 @@ async function telaDados(){
     if (['fin', 'dizimos'].includes(k) && !finLiberado()) return telaPin();
     app().innerHTML = cab(esc(TABS[k].titulo), nReg(k), `<button class="btn" data-dk="">‹ Todos os dados</button><button class="btn pri" data-dn>${IC.mais}Novo</button>`) + `<div class="flt"><input type="search" id="dQ" placeholder="Buscar" aria-label="Buscar" autocomplete="off"></div><section class="gcard tabela" id="dL"></section>`;
     let lim = 100; const cs = (COLS_D[k] || TABS[k].cols.slice(0, 4).map(c => c[0])).map(c => TABS[k].cols.find(x => x[0] === c));
-    const mostra = (c, v) => /^(data|de|ate|inicio|edata|nasc)$/.test(c) ? fmtD(toDate(v)) || String(v ?? '') : c === 'valor' ? brl(toNum(v)) : String(v ?? '').slice(0, 90);
+    const mostra = (c, v) => c === 'nasc' ? (lerNiver(v) ? txNiver(lerNiver(v)) : String(v ?? '')) : /^(data|de|ate|inicio|edata|nasc)$/.test(c) ? fmtD(toDate(v)) || String(v ?? '') : c === 'valor' ? brl(toNum(v)) : String(v ?? '').slice(0, 90);
     const pinta = () => { const q = fold($('dQ').value), l = (db.abas[k] || []).filter(r => !q || TABS[k].cols.some(([c]) => fold(mostra(c, r[c])).includes(q))).slice().reverse();
       $('dL').innerHTML = l.length ? `<div class="scroll"><table class="tb"><thead><tr>${cs.map((c, i) => `<th${i > 1 ? ' class="hm"' : ''}>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${l.slice(0, lim).map(r => `<tr tabindex="0" data-ed="${k}:${esc(r._aba)}:${r._linha}">${cs.map((c, i) => `<td class="${i ? '' : 'nm'}${i > 1 ? 'hm' : ''}">${esc(mostra(c[0], r[c[0]]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${l.length > lim ? `<button class="bl" id="dM" style="margin:12px">Mostrar mais (${l.length - lim})</button>` : ''}` : '<p class="vazio" style="padding:20px">Nenhum registro.</p>';
       if ($('dM')) $('dM').onclick = () => { lim += 200; pinta(); }; };
@@ -1990,9 +2162,9 @@ app().addEventListener('change', async e => {
 /* liga os módulos: cada um recebe a caixa de ferramentas e devolve telas, formulários e cliques */
 const CAIXA = { LIDER, APP, C, ANO, IC, DEMO, ligado, cfg, $, esc, fold, pad, MESES, DIAS, hoje, toDate, fmtD, isoD, toNum, brl, fone, zap, lista, mesmoMes, primeiro, iniciais,
   TABS, FORMS, CRIAR, db, api, st, app, cab, lnk, mnav, quando, hora, avisoAbas, formulario, campo, carregar, salvar, incluirMuitos, apagarReg, acharA, nomesMembros, pronto, toast, folha,
-  render: () => render(), eventos, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea,
+  render: () => render(), eventos: agendaToda, celNiver, notaNiver, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea,
   foraEm, levarParaEscala, lerPessoas: () => lerPessoas(), aoSalvar: f => { dlgSalvar = f; } };
-if (LIDER && LIDER.mins.every(m => m === 'secretaria')) document.querySelectorAll('[data-mais-novo]').forEach(b => { b.hidden = true; b.style.display = 'none'; }); /* só consulta: nada para criar */
+if (LIDER && LIDER.mins.every(m => m === 'secretaria') && SO_LE('aniv')) document.querySelectorAll('[data-mais-novo]').forEach(b => { b.hidden = true; b.style.display = 'none'; }); /* só consulta: nada para criar */
 UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};
   Object.assign(TELAS, u.telas); Object.assign(FORMS, u.forms); Object.assign(CRIAR, u.criar); Object.assign(COLS_D, u.colunas); NOVOS.push(...(u.novos || [])); return u; });
 

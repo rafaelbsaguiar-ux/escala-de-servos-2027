@@ -33,7 +33,8 @@ window.IGREJA = {
     "instalar_app": true,
     "start_kids": true,
     "midia": true,
-    "lideres": true
+    "lideres": true,
+    "cadastro_aniversariantes": true
   },
   "KIDS_NOME": "Start Kids",
   "FIN_PIN_SAL": "imw-engenho-fin",
