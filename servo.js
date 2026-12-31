@@ -127,13 +127,14 @@ async function carrega(v, force){
   const de = window.APP.eu(), o_que = v === 'aniversarios' ? 'aniversariantes' : v;
   try {
     if (!window.APP.DEMO && !window.APP.chave()){ const s = await window.APP.pinApi({ acao: 'status', nome: de }); throw Object.assign(new Error(s.erro || ''), { tipo: s.v >= 2 ? 'pin' : 'script' }); }
-    const r = await api({ acao: 'dados', o_que });
+    const per = v === 'agenda' ? perAg() : null, r = await api({ acao: 'dados', o_que, ...per?.q });
     if (r.erro) throw Object.assign(new Error(r.erro), { tipo: r.sessao === false ? 'pin' : 'aviso' });
     if (window.APP.eu() !== de) return;
+    if (per) Object.assign(r, { k: per.k, em: Date.now() }); if (per && per.k !== perAg().k) return; /* já passou para outro mês */
     S.d[v] = r; if (v === 'louvor' && !window.APP.DEMO) try { localStorage.setItem(CH, JSON.stringify({ de, r })); } catch {}
   } catch (e) {
     if (v === 'louvor' && !e.tipo) try { const c = JSON.parse(localStorage.getItem(CH)); if (c.de === de){ S.d[v] = { ...c.r, velho: true }; } } catch {}
-    if (!S.d[v]) S.erro[v] = e.tipo || 'rede', S.msg = e.message;
+    if (!S.d[v] || (v === 'agenda' && S.d.agenda.k !== perAg().k)) S.erro[v] = e.tipo || 'rede', S.msg = e.message;
   } finally { S.indo[v] = false; window.APP.render(); }
 }
 const card = (t, p, b = '') => `<div class="card pick"><h2>${t}</h2><p class="note">${p}</p>${b}</div>`;
@@ -141,8 +142,9 @@ function tela(v, el){
   if (S.quem !== window.APP.eu()){ S.quem = window.APP.eu(); S.d = {}; S.erro = {}; }
   if (S.erro[v]){ el.innerHTML = { pin: card('Confirme seu PIN', 'Para abrir esta parte, digite seu PIN mais uma vez neste aparelho.', '<button class="btn pri" data-sv-pin>Digitar PIN</button>'), script: card('Falta um passo da liderança', 'O acesso dos servos precisa ser atualizado no Apps Script da igreja.'), aviso: card('Não disponível', esc(S.msg)), rede: card('Sem conexão', 'Não consegui carregar agora.', '<button class="btn pri" data-sv-re>Tentar de novo</button>') }[S.erro[v]]; return; }
   if ((v === 'kids' && !window.KIDS) || (v === 'midia' && !window.MIDIA)){ el.innerHTML = '<div class="card empty">Carregando…</div>'; return; }
+  if (v === 'agenda'){ const r = S.d.agenda, ok = r?.k === perAg().k; el.innerHTML = tAgenda(ok ? r : null); if (!ok) carrega(v, true); else if (Date.now() - r.em > 6e4){ r.em = Date.now(); carrega(v, true); } return; }
   if (!S.d[v]){ el.innerHTML = '<div class="card empty">Carregando…</div>'; carrega(v); return; }
-  el.innerHTML = { louvor: tLouvor, aniversarios: tAniver, oracao: tOracao, agenda: tAgenda, kids: window.KIDS?.tela, midia: window.MIDIA?.tela }[v](S.d[v]);
+  el.innerHTML = { louvor: tLouvor, aniversarios: tAniver, oracao: tOracao, kids: window.KIDS?.tela, midia: window.MIDIA?.tela }[v](S.d[v]);
 }
 const cabS = (t, p) => `<div class="sv-h"><h1>${t}</h1>${p ? `<p>${p}</p>` : ''}</div>`;
 const data = (d, on) => `<span class="sv-d${on ? ' on' : ''}"><b>${pad(d.getDate())}</b>${MESES[d.getMonth()].slice(0,3)}</span>`;
@@ -157,10 +159,26 @@ function tOracao(r){
   return cabS('Pedidos de oração', 'Ore por estas causas durante a semana') + `<section class="card sv-s"><h2>Pedir oração</h2><form id="svOra" class="sv-f"><textarea name="pedido" maxlength="800" required aria-label="Seu pedido" placeholder="Escreva seu pedido"></textarea><p class="note">Vai para a liderança. Só aparece para os outros se ela liberar.</p><button class="btn pri">Enviar pedido</button></form></section>` +
     (r.lista.length ? `<section class="card sv-s">${r.lista.slice().reverse().map(p => `<div class="sv-l"><div><b>${esc(p.pedido)}</b><small>${[p.nome, p.area, p.data].filter(Boolean).map(esc).join(' · ')}</small></div></div>`).join('')}</section>` : '<div class="card empty">Nenhum pedido liberado no momento.</div>');
 }
-function tAgenda(r){
-  const g = new Map(); for (const e of r.lista){ const d = dt(e.data); if (!d) continue; const k = `${MESES[d.getMonth()]} ${d.getFullYear()}`; g.set(k, [...(g.get(k) || []), { ...e, d }]); }
-  return cabS('Agenda', 'Próximos quatro meses') + ([...g].map(([k, es]) => `<section class="card sv-s"><h2>${k}</h2>${es.sort((a, b) => a.d - b.d || a.hora.localeCompare(b.hora)).map(e => `<div class="sv-l">${data(e.d, +e.d === +hoje)}<div><b>${esc(e.titulo)}</b><small>${DIAS[e.d.getDay()]}${e.tipo === 'niver' ? '' : ` · ${e.hora || 'Dia todo'}`}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`).join('')}</section>`).join('') || '<div class="card empty">Nada marcado por enquanto.</div>');
+/* agenda do servo: o mesmo mês em quadradinhos que a liderança vê. Lê também os quatro meses seguintes, para a lista "Em seguida" */
+const AG = { y: 0, m: 0 };
+function perAg(){
+  if (!AG.y){ const A = +window.APP.ANO || hoje.getFullYear(); AG.y = Math.max(A, hoje.getFullYear()); AG.m = AG.y === hoje.getFullYear() ? hoje.getMonth() : 0; }
+  const ini = new Date(AG.y, AG.m, 1); ini.setDate(1 - ini.getDay()); const fim = new Date(ini); fim.setDate(fim.getDate() + 160);
+  return { k: `${AG.y}-${AG.m}`, ini, q: { de: fmt(ini), ate: fmt(fim) } };
 }
+function tAgenda(r){
+  const A = window.APP, { y, m } = AG, { ini } = perAg(), a = new Date(y, m, 1), b = new Date(y, m + 1, 1), g = A.agendaGoogle(), nv = e => e.tipo === 'niver';
+  const topo = `<div class="gh">${cabS('Agenda')}<div class="mnv"><button data-sv-ag="-1" aria-label="Mês anterior">‹</button><b>${MESES[m]} ${y}</b><button data-sv-ag="1" aria-label="Próximo mês">›</button></div>${g ? `<a class="btn gag" href="${esc(g)}" target="_blank" rel="noopener">${A.IC.ext}Google Agenda</a>` : ''}</div>`;
+  if (!r) return topo + '<div class="card empty">Carregando…</div>';
+  const l = r.lista.map(e => { const d = dt(e.data); return d && { ...e, d, f: dt(e.ate) || d }; }).filter(Boolean).sort((p, q) => p.d - q.d || String(p.hora).localeCompare(String(q.hora)));
+  let cel = DIAS.map(d => `<div class="dh">${d.slice(0, 3)}</div>`).join('');
+  for (let k = 0; k < 42; k++){ const d = new Date(ini); d.setDate(d.getDate() + k); if (k >= 35 && d.getMonth() !== m) break;
+    cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${+d === +hoje ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.filter(e => e.d <= d && e.f >= d).map(e => nv(e) ? `<span class="ev niv" title="${esc(e.titulo)}">${A.IC.bolo}${esc(e.titulo.replace(/^Aniversário de /, ''))}</span>` : `<span class="ev${e.hora ? '' : ' dia'}" title="${esc(e.titulo)}">${e.hora ? esc(e.hora) + ' ' : ''}${esc(e.titulo)}</span>`).join('')}</div>`; }
+  const linha = e => `<div class="sv-l">${data(e.d, +e.d === +hoje)}<div><b>${esc(e.titulo)}</b><small>${DIAS[e.d.getDay()]}${nv(e) ? '' : ` · ${e.hora || 'Dia todo'}`}${+e.f > +e.d ? ` · até ${fmt(e.f).slice(0, 5)}` : ''}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
+  const mes = l.filter(e => e.d < b && (e.f >= a || (!nv(e) && e.f >= hoje))), dep = l.filter(e => e.d >= b && e.d >= hoje && !nv(e)).slice(0, 5);
+  return topo + `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section><section class="card sv-s"><h2>${mes.some(nv) ? 'Eventos e aniversários' : 'Eventos'} de ${MESES[m].toLowerCase()}</h2>${mes.map(linha).join('') || '<p class="note">Nada marcado neste mês.</p>'}</section>` + (dep.length ? `<section class="card sv-s"><h2>Em seguida</h2>${dep.map(linha).join('')}</section>` : '');
+}
+addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.tela === 'agenda' && document.getElementById('v-servo')?.offsetParent) window.APP.render(); });
 const infoMus = ms => Object.fromEntries(ms.map(m => [fold(m.nome), m]));
 function tLouvor(r){
   const eu = fold(window.APP.eu()), fut = r.escalas.filter(e => dt(e.data) >= hoje).sort((a, b) => dt(a.data) - dt(b.data)), minhas = fut.filter(e => lerEquipe(e.equipe).some(p => fold(p.n) === eu));
@@ -188,6 +206,7 @@ document.addEventListener('click', e => {
   const g = k => e.target.closest(`#v-servo [data-sv-${k}]`); let b;
   if (g('pin')) return window.APP.pedirPin();
   if (g('re')){ S.erro = {}; return window.APP.render(); }
+  if (b = g('ag')){ perAg(); const d = new Date(AG.y, AG.m + +b.dataset.svAg, 1); AG.y = d.getFullYear(); AG.m = d.getMonth(); S.erro.agenda = ''; return window.APP.render(); }
   if (b = g('aba')){ S.aba = b.dataset.svAba; return window.APP.render(); }
   if (b = g('ok')) return envia(b, { acao: 'responder', escala: b.dataset.svOk, resposta: 'Confirmado' }, 'Presença confirmada.', 'louvor');
   if (b = g('no')){ if (b.dataset.c !== '1'){ b.dataset.c = '1'; b.textContent = 'Toque de novo para avisar'; return; } return envia(b, { acao: 'responder', escala: b.dataset.svNo, resposta: 'Não posso' }, 'A liderança vai ver que você não pode.', 'louvor'); }

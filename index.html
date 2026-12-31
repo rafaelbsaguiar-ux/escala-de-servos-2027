@@ -113,7 +113,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.31-20';
+const VERSAO = '2026.12.31-21';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -975,6 +975,8 @@ $('planilha').href = `https://docs.google.com/spreadsheets/d/${PLANILHA_ID}/edit
 /* o que a área do administrador (gestao.js) usa desta página */
 window.APP = { C, VERSAO, RECURSOS, DEMO, ligado, lerAba, PIN_URL, MEIO, MEIO_NOME, PLANILHA_ID, ANO, pinApi, render, toast, IC, folha, grade, COR_DEST,
   eu: () => state.eu, chave: () => state.chave,
+  /* botão do Google Agenda: o administrador abre a agenda da conta dele; os outros abrem a página pública da agenda da igreja, que não pede login */
+  agendaGoogle: () => { const id = encodeURIComponent(C.AGENDA_ID || ''); return ADMIN ? 'https://calendar.google.com/calendar/r' + (id ? '?cid=' + id : '') : id ? `https://calendar.google.com/calendar/embed?src=${id}&ctz=America%2FSao_Paulo&hl=pt_BR` : ''; },
   pedirPin: () => { const n = state.eu, v = state.v; state.eu = ''; state.chave = ''; savePrefs(); iniciarPin(n, v); },
   mes: async m => montaMes(await lerAba(MESES[m])),
   mesAtual: () => state.m,

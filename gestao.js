@@ -174,9 +174,12 @@ const real = {
   async eventos(ini, fim){
     const id = encodeURIComponent(cfg('AGENDA_ID') || 'primary');
     const j = await gf(`https://www.googleapis.com/calendar/v3/calendars/${id}/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=${ini.toISOString()}&timeMax=${fim.toISOString()}`);
-    return (j.items || []).map(e => ({ id: e.id, titulo: e.summary || '(sem título)', ini: e.start.dateTime ? new Date(e.start.dateTime) : toDate(e.start.date), dia: !e.start.dateTime, local: e.location || '', link: e.htmlLink, desc: e.description || '' }));
+    return (j.items || []).map(e => ({ id: e.id, titulo: e.summary || '(sem título)', ini: e.start.dateTime ? new Date(e.start.dateTime) : toDate(e.start.date), dia: !e.start.dateTime, fim: ultDia(e), local: e.location || '', link: e.htmlLink, desc: e.description || '' }));
   }
 };
+
+/* último dia do evento: no Google, o de dia inteiro termina no dia seguinte e o de horário pode terminar à meia-noite */
+function ultDia(e){ const x = e.end?.dateTime ? new Date(+new Date(e.end.dateTime) - 1) : toDate(e.end?.date); if (!x) return null; if (!e.end.dateTime) x.setDate(x.getDate() - 1); x.setHours(0, 0, 0, 0); return x; }
 
 /* demonstração: dados fictícios só na memória deste navegador */
 function demoStore(){
@@ -301,7 +304,8 @@ const lider = {
   async apagarVarias(t, ls){ await this.pede({ op: 'apagar', aba: t, quais: ls.map(l => ({ linha: l, antes: (this.snap[t] || [])[l - 1] || [] })) }); },
   async apagar(t, linha, antes){ await this.pede({ op: 'apagar', aba: t, quais: [{ linha, antes: antes || (this.snap[t] || [])[linha - 1] || [] }] }); },
   async criarAbas(l){ for (const t of l) await this.pede({ op: 'criar', aba: t.titulo, cab: t.cols.map(c => c[1]) }); },
-  async eventos(ini, fim){ return (await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) })).lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: e.id || '', titulo: e.titulo, ini: d, dia: !e.hora, local: e.local, link: '', desc: '', niver: e.tipo === 'niver' }; }).filter(e => e.ini >= ini && e.ini < fim); }
+  async eventos(ini, fim){ const r = await this.pede({ op: 'agenda', de: fmtD(ini), ate: fmtD(fim) }); if (r.trouxe){ this.sujas.add('Eventos'); veioDoGoogle(); }
+    return r.lista.map(e => { const d = toDate(e.data), h = String(e.hora || '').split(':'); if (e.hora) d.setHours(+h[0], +h[1]); return { id: e.id || '', titulo: e.titulo, ini: d, dia: !e.hora, fim: toDate(e.ate), local: e.local, link: '', desc: '', niver: e.tipo === 'niver' }; }).filter(e => ateDia(e) >= ini && e.ini < fim); }
 };
 const api = DEMO ? demo : LIDER ? lider : real;
 
@@ -442,7 +446,7 @@ const menuNovo = async () => { if (await pronto()) folha('Novo registro', (priTe
    Os botões originais continuam na página (só ficam escondidos) e são eles que recebem o clique. */
 const visGh = () => document.querySelector(document.body.classList.contains('gv') ? '#gApp .gh' : '#topoEsc');
 const priTela = () => document.body.classList.contains('gv') ? visGh()?.querySelector('.btn.pri') : null;
-const opcTela = () => [...(visGh()?.querySelectorAll('.btn:not(.pri)') || []), ...(document.body.classList.contains('gv') ? app().querySelectorAll('.flt>.btn') : document.querySelectorAll('#tiles [data-rec]:not([hidden]),#planilha'))];
+const opcTela = () => [...(visGh()?.querySelectorAll('.btn:not(.pri):not(.gag)') || []), ...(document.body.classList.contains('gv') ? app().querySelectorAll('.flt>.btn') : document.querySelectorAll('#tiles [data-rec]:not([hidden]),#planilha'))];
 const guardadas = new WeakMap();
 let opcoes = [];
 function abreOpcoes(l, tit = 'Opções'){ opcoes = l; folha(esc(tit), `<div class="fl solta">${l.map((b, i) => `<button data-op="${i}">${b.innerHTML}</button>`).join('')}</div>`); }
@@ -590,15 +594,30 @@ function formFin(r, tipo){
 }
 
 /* ---------- agenda (Google Agenda) ---------- */
-const ev = { cache: new Map(), erro: '' };
+const ev = { cache: new Map(), erro: '', em: 0 };
+const soDia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()), ateDia = e => e.fim && e.fim > e.ini ? e.fim : soDia(e.ini);
+const noDia = (e, d) => soDia(e.ini) <= d && ateDia(e) >= d;
+/* os quadradinhos do mês mostram também os dias vizinhos: a agenda é lida para todos eles */
+const grade6 = (y, m) => { const a = new Date(y, m, 1); a.setDate(1 - a.getDay()); const b = new Date(a); b.setDate(b.getDate() + 42); return [a, b]; };
+/* na lista do mês entra também o que falta acontecer nos últimos dias do mês anterior */
+const doMes = (es, y, m) => es.filter(e => e.ini < new Date(y, m + 1, 1) && (ateDia(e) >= new Date(y, m, 1) || (!e.niver && ateDia(e) >= hoje)));
+/* evento mudado direto no Google: o Apps Script atualiza a aba "Eventos" e o app relê. Para o líder, o script confere sozinho a cada leitura */
+const livre = () => !$('gDlg').open && !$('folha').open && !app().contains(document.activeElement?.closest('input,textarea,select'));
+async function veioDoGoogle(){ await carregar(true); if (['g-eventos', 'g-agenda'].includes(st.v) && livre()) render(); }
+async function confereGoogle(){
+  if (LIDER || DEMO || !ligado('eventos') || !APP.PIN_URL) return;
+  try { if ((await APP.pinApi({ acao: 'alinhar_agenda' })).agenda?.trouxe){ ev.cache.clear(); await veioDoGoogle(); } } catch {}
+}
+addEventListener('visibilitychange', () => { if (!document.hidden && ['g-eventos', 'g-agenda'].includes(st.v) && logado() && Date.now() - ev.em > 6e4 && livre()) render(); });
 async function eventos(ini, fim){
   const k = ini.toISOString() + fim.toISOString();
+  if (Date.now() - ev.em > 6e4){ ev.cache.clear(); ev.em = Date.now(); confereGoogle(); } /* a agenda lida vale por um minuto */
   if (!ev.cache.has(k)) ev.cache.set(k, api.eventos(ini, fim).then(x => { ev.erro = ''; return x; }).catch(e => { ev.cache.delete(k); ev.erro = e.status === 404 ? 'Não encontrei essa agenda. Confira o ID em Configurar.' : e.status === 403 ? 'Sua conta não tem acesso a essa agenda.' : e.message; return null; }));
   return ev.cache.get(k);
 }
 const hora = e => e.dia ? 'Dia todo' : `${pad(e.ini.getHours())}:${pad(e.ini.getMinutes())}`;
 const novoEvento = () => 'https://calendar.google.com/calendar/render?action=TEMPLATE' + (cfg('AGENDA_ID') ? '&src=' + encodeURIComponent(cfg('AGENDA_ID')) : '');
-const abrirAgenda = () => 'https://calendar.google.com/calendar/r' + (cfg('AGENDA_ID') ? '?cid=' + encodeURIComponent(cfg('AGENDA_ID')) : '');
+const btAgenda = () => ligado('agenda') ? lnk(APP.agendaGoogle(), 'Google Agenda', 'btn gag', IC.ext) : ''; /* sempre à vista, também no celular */
 
 /* ---------- cálculos ---------- */
 /* aniversários: a data de nascimento dos membros mais a aba "Aniversariantes", que a Secretaria preenche. Quem está nos dois aparece uma vez, com a data da Membresia */
@@ -762,7 +781,7 @@ async function telaPainel(){
   const es = await eventos(hoje, fim); if (st.v !== 'g-painel' || !$('pEv')) return;
   $('pEv').innerHTML = !es ? `<p class="vazio">${esc(ev.erro || 'Agenda indisponível.')}</p>` : es.length ? es.slice(0, 4).map(itemEv).join('') : '<p class="vazio">Nada nos próximos 30 dias.</p>';
 }
-const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b>${MESES[e.ini.getMonth()].slice(0,3)}</span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]}${e.niver ? '' : ` · ${hora(e)}`}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
+const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b>${MESES[e.ini.getMonth()].slice(0,3)}</span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]}${e.niver ? '' : ` · ${hora(e)}`}${+ateDia(e) > +soDia(e.ini) ? ` · até ${fmtD(ateDia(e)).slice(0, 5)}` : ''}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
 
 /* MEMBRESIA */
 function telaMembros(){
@@ -1510,13 +1529,13 @@ async function telaAgenda(){
   const y = st.y, m = st.m;
   const ano = st.agModo === 'ano';
   const ini = ano ? new Date(y, 0, 1) : new Date(y, m, 1), fim = ano ? new Date(y + 1, 0, 1) : new Date(y, m + 1, 1);
-  app().innerHTML = cab('Agenda', ano ? `Planejamento de ${y}` : `${MESES[m]} de ${y}`, `<div class="seg" role="group" aria-label="Visão"><button data-ag="mes" aria-pressed="${!ano}">Mês</button><button data-ag="ano" aria-pressed="${ano}">Ano</button></div>${ano ? `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>` : mnav(`${MESES[m]} ${y}`)}${LIDER ? '' : lnk(novoEvento(), 'Novo evento', 'btn pri', IC.mais) + lnk(abrirAgenda(), 'Google Agenda', 'btn', IC.ext)}`) + `<div id="agC" class="carreg">Carregando a agenda…</div>`;
-  const es = await agendaToda(ini, fim);
+  app().innerHTML = cab('Agenda', ano ? `Planejamento de ${y}` : `${MESES[m]} de ${y}`, `<div class="seg" role="group" aria-label="Visão"><button data-ag="mes" aria-pressed="${!ano}">Mês</button><button data-ag="ano" aria-pressed="${ano}">Ano</button></div>${ano ? `<div class="mnv" data-mnv="ano"><button data-mv="-12" aria-label="Ano anterior">‹</button><b>${y}</b><button data-mv="12" aria-label="Próximo ano">›</button></div>` : mnav(`${MESES[m]} ${y}`)}${btAgenda()}${LIDER ? '' : lnk(novoEvento(), 'Novo evento', 'btn pri', IC.mais)}`) + `<div id="agC" class="carreg">Carregando a agenda…</div>`;
+  const es = await agendaToda(...(ano ? [ini, fim] : grade6(y, m)));
   if (st.v !== 'g-agenda' || !$('agC')) return;
   const c = $('agC'); c.className = '';
   if (!es){ c.innerHTML = `<div class="aviso vm">${esc(ev.erro)}</div>`; return; }
   if (ano){
-    c.innerHTML = `<div class="ano">${MESES.map((nm, i) => { const l = es.filter(e => e.ini.getMonth() === i); const nv = l.filter(e => e.niver).length, ev2 = l.filter(e => !e.niver), esp = ev2.filter(e => !/^culto/i.test(fold(e.titulo)));
+    c.innerHTML = `<div class="ano">${MESES.map((nm, i) => { const l = es.filter(e => e.ini < new Date(y, i + 1, 1) && ateDia(e) >= new Date(y, i, 1)); const nv = l.filter(e => e.niver).length, ev2 = l.filter(e => !e.niver), esp = ev2.filter(e => !/^culto/i.test(fold(e.titulo)));
       return `<section class="gcard"><h3><a href="#" data-irmes="${i}" style="color:inherit;text-decoration:none">${nm}</a><span class="note">${ev2.length} eventos</span></h3><ul>${(esp.length ? esp : ev2).slice(0, 8).map(e => `<li><b>${pad(e.ini.getDate())}</b><span>${esc(e.titulo)}</span></li>`).join('') || '<li class="note">Nada marcado.</li>'}${(esp.length ? esp : ev2).length > 8 ? `<li class="note">+ ${(esp.length ? esp : ev2).length - 8} eventos</li>` : ''}</ul>${esp.length && esp.length < ev2.length ? `<p class="note" style="margin-top:6px">+ ${ev2.length - esp.length} cultos regulares</p>` : ''}${notaNiver(nv)}</section>`; }).join('')}</div>`;
     return;
   }
@@ -1525,11 +1544,12 @@ async function telaAgenda(){
   for (let k = 0; k < 42; k++){
     const d = new Date(pri); d.setDate(pri.getDate() + k);
     if (k >= 35 && d.getMonth() !== m) break;
-    const l = es.filter(e => e.ini.getFullYear() === d.getFullYear() && e.ini.getMonth() === d.getMonth() && e.ini.getDate() === d.getDate());
+    const l = es.filter(e => noDia(e, d));
     cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${d.getTime() === hoje.getTime() ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.map(e => e.niver ? celNiver(e.titulo) : `<a class="ev${e.dia ? ' dia' : ''}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ''} title="${esc(e.titulo)} · ${hora(e)}">${e.dia ? '' : hora(e) + ' '}${esc(e.titulo)}</a>`).join('')}</div>`;
   }
+  const lm = doMes(es, y, m);
   c.innerHTML = `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section>
-    <section class="gcard"><h2>${es.some(e => e.niver) ? 'Eventos e aniversários' : 'Eventos'} de ${MESES[m].toLowerCase()}<span class="n">${es.length}</span></h2><div class="evl">${es.length ? es.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
+    <section class="gcard"><h2>${lm.some(e => e.niver) ? 'Eventos e aniversários' : 'Eventos'} de ${MESES[m].toLowerCase()}<span class="n">${lm.length}</span></h2><div class="evl">${lm.length ? lm.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
 }
 
 /* =========================== LOUVOR =========================== */
@@ -2162,7 +2182,7 @@ app().addEventListener('change', async e => {
 /* liga os módulos: cada um recebe a caixa de ferramentas e devolve telas, formulários e cliques */
 const CAIXA = { LIDER, APP, C, ANO, IC, DEMO, ligado, cfg, $, esc, fold, pad, MESES, DIAS, hoje, toDate, fmtD, isoD, toNum, brl, fone, zap, lista, mesmoMes, primeiro, iniciais,
   TABS, FORMS, CRIAR, db, api, st, app, cab, lnk, mnav, quando, hora, avisoAbas, formulario, campo, carregar, salvar, incluirMuitos, apagarReg, acharA, nomesMembros, pronto, toast, folha,
-  render: () => render(), eventos: agendaToda, celNiver, notaNiver, limpaAgenda: () => ev.cache.clear(), gis, quem: () => quem, mesPub, nomesArea,
+  render: () => render(), eventos: agendaToda, celNiver, notaNiver, limpaAgenda: () => ev.cache.clear(), btAgenda, grade6, ateDia, gis, quem: () => quem, mesPub, nomesArea,
   foraEm, levarParaEscala, lerPessoas: () => lerPessoas(), aoSalvar: f => { dlgSalvar = f; } };
 if (LIDER && LIDER.mins.every(m => m === 'secretaria') && SO_LE('aniv')) document.querySelectorAll('[data-mais-novo]').forEach(b => { b.hidden = true; b.style.display = 'none'; }); /* só consulta: nada para criar */
 UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};

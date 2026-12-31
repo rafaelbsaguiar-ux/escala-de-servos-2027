@@ -162,20 +162,29 @@ const MODELO = [
     async function tela(){
       const e = S0.id && evDe(S0.id); if (S0.id && !e) S0.id = null;
       if (e) return ficha(e);
-      const [k, t] = BOTAO[S0.v], topo = cab('Eventos', '', `<button class="btn pri" data-ev-novo="${k}">${IC.mais}${t}</button>`) + avisoAbas() + `<div class="flt"><div class="seg evn" role="group" aria-label="Partes de Eventos">${PARTES.map(([v, n]) => `<button data-ev-v="${v}" aria-pressed="${S0.v === v}">${n}</button>`).join('')}</div></div>`;
+      const [k, t] = BOTAO[S0.v], topo = cab('Eventos', '', G.btAgenda() + `<button class="btn pri" data-ev-novo="${k}">${IC.mais}${t}</button>`) + avisoAbas() + `<div class="flt"><div class="seg evn" role="group" aria-label="Partes de Eventos">${PARTES.map(([v, n]) => `<button data-ev-v="${v}" aria-pressed="${S0.v === v}">${n}</button>`).join('')}</div></div>`;
       await { prox: telaProx, agenda: telaAg, tar: telaTar, parc: telaParc, ideias: telaIdeias }[S0.v](topo);
+    }
+    /* o que está no Google Agenda e não foi criado neste menu também aparece em Próximos */
+    const chaveEv = (t, d) => fold(t) + '|' + fmtD(d);
+    async function soNoGoogle(){
+      if (!ligado('agenda')) return;
+      const g = await G.eventos(hoje, soma(hoje, 120)), c = $('evG'); if (!g || !c || st.v !== 'g-eventos') return;
+      const ids = new Set(evs().flatMap(e => [semDominio(e.r.agid), e.d && chaveEv(e.nome, e.d)]).filter(Boolean)), l = g.filter(x => !x.niver && !/^culto de /i.test(fold(x.titulo)) && !ids.has(semDominio(x.id)) && !ids.has(chaveEv(x.titulo, x.ini)));
+      if (l.length) c.innerHTML = `<section class="gcard"><h2>Também no Google Agenda<span class="n">${l.length}</span></h2>${l.slice(0, 12).map(x => `<div class="li"><span class="dt">${bloco(x.ini)}</span><div class="tx"><b>${esc(x.titulo)}</b><small>${DIAS[x.ini.getDay()]} · ${x.dia ? 'Dia todo' : `${pad(x.ini.getHours())}:${pad(x.ini.getMinutes())}`}</small></div></div>`).join('')}</section>`;
     }
     function telaProx(topo){
       const p = proximos(), sf = semFechar(), all = evs(), re = all.filter(e => e.sit === 'Realizado').sort((a, b) => (b.d || 0) - (a.d || 0)), ca = all.filter(e => e.sit === 'Cancelado');
       app().innerHTML = topo + (sf.length ? `<section class="gcard"><h2>Já aconteceram. Como foi?</h2>${sf.map(e => `<div class="li"><span class="dt">${bloco(e.d)}</span><div class="tx"><b>${esc(e.nome)}</b><small>Registre quantas pessoas vieram e o que aprenderam</small></div><button class="btn" data-ev-fecha="${esc(e.id)}">Registrar</button></div>`).join('')}</section>` : '')
-        + (p.length ? `<div class="evs">${p.map(cartao).join('')}</div>` : '<section class="gcard empty">Nenhum evento à frente. Crie o primeiro em “Novo evento” ou aproveite uma ideia.</section>') + grupo('Realizados', re) + grupo('Cancelados', ca);
+        + (p.length ? `<div class="evs">${p.map(cartao).join('')}</div>` : '<section class="gcard empty">Nenhum evento à frente. Crie o primeiro em “Novo evento” ou aproveite uma ideia.</section>') + '<div id="evG"></div>' + grupo('Realizados', re) + grupo('Cancelados', ca);
+      soNoGoogle();
     }
     function ficha(e){
       const r = e.r, tar = doEv('etar', e.id).map(t => ({ t, e, p: toDate(t.prazo) })).sort((a, b) => feita(a.t) - feita(b.t) || (a.p || 9e15) - (b.p || 9e15)), eq = doEv('eequ', e.id), c = custo(e.id), orc = toNum(r.orc), prev = c.prev || orc, passou = orc && Math.max(c.prev, c.pago) > orc;
       const parc = lista(r.parc).map(n => T('epar').find(p => igual(p.nome, n)) || { nome: n }), mesmoDia = e.d ? evs().filter(o => o.id !== e.id && o.sit !== 'Cancelado' && o.d && o.d <= e.f && o.f >= e.d) : [];
       const sec = (t, k, l, corpo, n = '') => `<section class="gcard"><h2>${t}<span class="n">${n}</span></h2>${corpo}<button class="bl evm" data-ev-novo="${k}">${IC.mais}${l}</button></section>`;
       const kpi = (a, b, s, k = '') => `<div class="kpi"><span>${a}</span><b${k}>${b}</b><small>${s}</small></div>`, conf = eq.filter(p => igual(p.sit, 'Confirmado')).length, fez = tar.filter(x => feita(x.t)).length;
-      app().innerHTML = cab(esc(e.nome), quandoEv(e), `<button class="btn" data-ev-volta>‹ Eventos</button><button class="btn" data-ev-copia>Duplicar</button><button class="btn" data-ed="evt:${chave(r)}">${IC.lapis}Editar</button><a class="btn pri" href="https://wa.me/?text=${encodeURIComponent(textoEv(e))}" target="_blank" rel="noopener">${IC.zap}Divulgar no WhatsApp</a>`) + `
+      app().innerHTML = cab(esc(e.nome), quandoEv(e), `${G.btAgenda()}<button class="btn" data-ev-volta>‹ Eventos</button><button class="btn" data-ev-copia>Duplicar</button><button class="btn" data-ed="evt:${chave(r)}">${IC.lapis}Editar</button><a class="btn pri" href="https://wa.me/?text=${encodeURIComponent(textoEv(e))}" target="_blank" rel="noopener">${IC.zap}Divulgar no WhatsApp</a>`) + `
       <button class="lk so-cel evv" data-ev-volta>‹ Todos os eventos</button>
       ${mesmoDia.length ? `<div class="aviso">Na mesma data: ${mesmoDia.map(o => esc(o.nome)).join(', ')}.</div>` : ''}
       <section class="gcard evi"><div class="tags">${tagSit(e.sit)}${r.tipo ? `<span class="tag cz">${esc(r.tipo)}</span>` : ''}${e.d && vivo(e) ? `<span class="tag cz">${dias(e.d)}</span>` : ''}${r.agid ? '<span class="tag az">No Google Agenda</span>' : ''}</div>
@@ -192,10 +201,10 @@ const MODELO = [
       const { y, m, ano } = S0, ini = ano ? new Date(y, 0, 1) : new Date(y, m, 1), fim = ano ? new Date(y + 1, 0, 1) : new Date(y, m + 1, 1);
       const nav = `<div class="flt"><div class="mnv"><button data-ev-m="-1" aria-label="Anterior">‹</button><b>${ano ? y : `${MESES[m]} ${y}`}</b><button data-ev-m="1" aria-label="Próximo">›</button></div><div class="seg" role="group" aria-label="Visão"><button data-ev-ano="" aria-pressed="${!ano}">Mês</button><button data-ev-ano="1" aria-pressed="${ano}">Ano</button></div></div>`;
       app().innerHTML = topo + nav + '<div class="carreg" id="evA">Carregando a agenda…</div>';
-      const g = ligado('agenda') ? await G.eventos(ini, fim) : [];
+      const [gi, gf] = ano ? [ini, fim] : G.grade6(y, m), g = ligado('agenda') ? await G.eventos(gi, gf) : [];
       if (st.v !== 'g-eventos' || S0.v !== 'agenda' || S0.id || S0.y !== y || S0.m !== m || S0.ano !== ano || !$('evA')) return;
-      const mesmo = (t, d) => fold(t) + '|' + fmtD(d), meus = evs().filter(e => e.d && e.sit !== 'Cancelado' && e.d < fim && e.f >= ini), ids = new Set([...evs().map(e => semDominio(e.r.agid)), ...meus.map(e => mesmo(e.nome, e.d))].filter(Boolean));
-      const l = [...meus.map(e => ({ ini: e.d, fim: e.f, t: e.nome, h: e.r.hora, id: e.id, s: e.sit })), ...(g || []).filter(x => x.ini && !ids.has(semDominio(x.id)) && !ids.has(mesmo(x.titulo, x.ini))).map(x => ({ ini: new Date(x.ini.getFullYear(), x.ini.getMonth(), x.ini.getDate()), t: x.titulo, niver: x.niver, h: x.dia ? '' : `${pad(x.ini.getHours())}:${pad(x.ini.getMinutes())}`, link: x.link }))].map(x => ({ ...x, fim: x.fim || x.ini })).sort((a, b) => a.ini - b.ini || String(a.h).localeCompare(String(b.h)));
+      const mesmo = (t, d) => fold(t) + '|' + fmtD(d), meus = evs().filter(e => e.d && e.sit !== 'Cancelado' && e.d < gf && e.f >= gi), ids = new Set([...evs().map(e => semDominio(e.r.agid)), ...meus.map(e => mesmo(e.nome, e.d))].filter(Boolean));
+      const l = [...meus.map(e => ({ ini: e.d, fim: e.f, t: e.nome, h: e.r.hora, id: e.id, s: e.sit })), ...(g || []).filter(x => x.ini && !ids.has(semDominio(x.id)) && !ids.has(mesmo(x.titulo, x.ini))).map(x => ({ ini: new Date(x.ini.getFullYear(), x.ini.getMonth(), x.ini.getDate()), fim: G.ateDia(x), t: x.titulo, niver: x.niver, h: x.dia ? '' : `${pad(x.ini.getHours())}:${pad(x.ini.getMinutes())}`, link: x.link }))].map(x => ({ ...x, fim: x.fim || x.ini })).sort((a, b) => a.ini - b.ini || String(a.h).localeCompare(String(b.h)));
       const c = $('evA'); c.className = 'evg';
       const av = g ? '' : '<div class="aviso">Não consegui ler o Google Agenda agora. Aqui estão só os eventos cadastrados neste menu.</div>';
       const linha = x => `<div class="li"><span class="dt${x.id ? ' on' : ''}">${bloco(x.ini)}</span><div class="tx"><b>${esc(x.t)}</b><small>${DIAS[x.ini.getDay()]}${x.h ? ' · ' + esc(x.h) : ''}${x.id ? ` · ${x.s}` : x.niver ? '' : ' · Google Agenda'}</small></div>${x.id ? `<button class="bl" data-ev-abre="${esc(x.id)}">Abrir</button>` : ''}</div>`;
@@ -204,7 +213,7 @@ const MODELO = [
       const pri = soma(ini, -ini.getDay()); let cel = DIAS.map(d => `<div class="dh">${d.slice(0, 3)}</div>`).join('');
       for (let k = 0; k < 42; k++){ const d = soma(pri, k); if (k >= 35 && d.getMonth() !== m) break;
         cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${+d === +hoje ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.filter(x => x.ini <= d && x.fim >= d).map(x => x.id ? `<a class="ev dia" href="#g-eventos" data-ev-abre="${esc(x.id)}" title="${esc(x.t)}">${esc(x.t)}</a>` : x.niver ? G.celNiver(x.t) : `<span class="ev" title="${esc(x.t)}">${x.h ? esc(x.h) + ' ' : ''}${esc(x.t)}</span>`).join('')}</div>`; }
-      c.innerHTML = av + `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section><section class="gcard"><h2>${MESES[m]}</h2>${l.map(linha).join('') || '<p class="vazio">Nada marcado neste mês.</p>'}</section>`;
+      c.innerHTML = av + `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section><section class="gcard"><h2>${MESES[m]}</h2>${l.filter(x => x.ini < fim && (x.fim >= ini || (!x.niver && x.fim >= hoje))).map(linha).join('') || '<p class="vazio">Nada marcado neste mês.</p>'}</section>`;
     }
     function telaTar(topo){
       const l = abertas(), at = l.filter(atrasada), lim = soma(hoje, 7), sem = l.filter(x => !atrasada(x) && x.p && x.p <= lim), dep = l.filter(x => !atrasada(x) && !(x.p && x.p <= lim));

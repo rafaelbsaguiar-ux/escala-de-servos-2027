@@ -643,3 +643,7 @@ body.elider:not(.gv) #gTop,body.elider.gv #sTop{display:none!important}.cuida{fo
 #gDlg:has(#mdR){width:min(760px,96vw)}
 #gApp .gcard .note+.lid{margin-top:12px}
 @media(max-width:900px){.md-n{display:grid;justify-content:stretch}.md-n .btn{width:100%;min-height:50px}}
+
+/* Google Agenda sempre à vista em Agenda e Eventos, também no celular */
+.gh .sv-h{flex:1;min-width:220px}
+@media(max-width:900px){.gh .btn.gag{display:inline-flex;flex:1 1 100%;justify-content:center;min-height:50px}.gh .sv-h{flex:1 1 100%}}
