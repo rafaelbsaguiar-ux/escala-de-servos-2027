@@ -654,7 +654,10 @@ async function agendaToda(ini, fim){
   return [...es, ...aniversariantes(ini, Math.round((fim - ini) / 864e5)).filter(a => !ja(a)).map(a => ({ id: '', titulo: 'Aniversário de ' + a.r.nome, ini: a.d, dia: true, local: '', link: '', desc: '', niver: true }))].sort((a, b) => a.ini - b.ini);
 }
 const celNiver = t => `<span class="ev niv" title="${esc(t)}">${IC.bolo}${esc(t.replace(/^Aniversário de /, ''))}</span>`;
-const notaNiver = n => n ? `<p class="note" style="margin-top:6px">+ ${n} ${n > 1 ? 'aniversários' : 'aniversário'}</p>` : '';
+const notaNiver = n => n ? `<p class="nvn">${IC.bolo}${n} ${n > 1 ? 'aniversários' : 'aniversário'}</p>` : '';
+/* eventos e aniversários nunca na mesma lista: dois quadros, cada um com a sua cor. l = [{ d, t }] */
+const quadroNiver = (l, m) => l.length ? `<section class="gcard nvc"><h2>${IC.bolo}Aniversários de ${MESES[m].toLowerCase()}<span class="n">${l.length}</span></h2>${l.map(a => `<div class="li"><span class="dt"><b>${pad(a.d.getDate())}</b>${MESES[a.d.getMonth()].slice(0, 3)}</span><div class="tx"><b>${esc(a.t.replace(/^Aniversário de /, ''))}</b><small>${+soDia(a.d) === +hoje ? 'Hoje! 🎉' : DIAS[a.d.getDay()]}</small></div></div>`).join('')}</section>` : '';
+const legNiver = tem => tem ? '<p class="nvg"><span>Evento</span><span class="nv">Aniversário</span></p>' : '';
 function aniversariantes(ini, dias){
   const out = [], fim = new Date(ini); fim.setDate(fim.getDate() + dias);
   for (const { r, n } of comNiver()) for (let y = ini.getFullYear(); y <= fim.getFullYear(); y++){
@@ -1602,12 +1605,12 @@ async function telaAgenda(){
   for (let k = 0; k < 42; k++){
     const d = new Date(pri); d.setDate(pri.getDate() + k);
     if (k >= 35 && d.getMonth() !== m) break;
-    const l = es.filter(e => noDia(e, d));
+    const l = es.filter(e => noDia(e, d)).sort((a, b) => !!a.niver - !!b.niver);
     cel += `<div class="dc${d.getMonth() !== m ? ' fora' : ''}${d.getTime() === hoje.getTime() ? ' hj' : ''}"><span class="dn2">${d.getDate()}</span>${l.map(e => e.niver ? celNiver(e.titulo) : `<a class="ev${e.dia ? ' dia' : ''}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ''} title="${esc(e.titulo)} · ${hora(e)}">${e.dia ? '' : hora(e) + ' '}${esc(e.titulo)}</a>`).join('')}</div>`;
   }
-  const lm = doMes(es, y, m);
-  c.innerHTML = `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div></section>
-    <section class="gcard"><h2>${lm.some(e => e.niver) ? 'Eventos e aniversários' : 'Eventos'} de ${MESES[m].toLowerCase()}<span class="n">${lm.length}</span></h2><div class="evl">${lm.length ? lm.map(itemEv).join('') : '<p class="vazio">Nada marcado neste mês.</p>'}</div></section>`;
+  const lt = doMes(es, y, m), lm = lt.filter(e => !e.niver), ln = lt.filter(e => e.niver);
+  c.innerHTML = `<section class="gcard" style="padding:10px"><div class="cal">${cel}</div>${legNiver(es.some(e => e.niver))}</section>
+    <div class="agl"><section class="gcard"><h2>${IC.agenda}Eventos de ${MESES[m].toLowerCase()}<span class="n">${lm.length}</span></h2><div class="evl">${lm.length ? lm.map(itemEv).join('') : '<p class="vazio">Nenhum evento neste mês.</p>'}</div></section>${quadroNiver(ln.map(e => ({ d: e.ini, t: e.titulo })), m)}</div>`;
 }
 
 /* =========================== LOUVOR =========================== */
@@ -2241,7 +2244,7 @@ app().addEventListener('change', async e => {
 /* liga os módulos: cada um recebe a caixa de ferramentas e devolve telas, formulários e cliques */
 const CAIXA = { LIDER, APP, C, ANO, IC, DEMO, ligado, cfg, $, esc, fold, pad, MESES, DIAS, hoje, toDate, fmtD, isoD, toNum, brl, fone, zap, lista, mesmoMes, primeiro, iniciais,
   TABS, FORMS, CRIAR, db, api, st, app, cab, lnk, mnav, quando, hora, avisoAbas, formulario, campo, carregar, salvar, incluirMuitos, apagarReg, acharA, nomesMembros, pronto, toast, folha,
-  render: () => render(), eventos: agendaToda, celNiver, notaNiver, limpaAgenda: () => ev.cache.clear(), btAgenda, grade6, ateDia, gis, quem: () => quem, mesPub, nomesArea,
+  render: () => render(), eventos: agendaToda, celNiver, notaNiver, quadroNiver, legNiver, limpaAgenda: () => ev.cache.clear(), btAgenda, grade6, ateDia, gis, quem: () => quem, mesPub, nomesArea,
   foraEm, levarParaEscala, lerPessoas: () => lerPessoas(), aoSalvar: f => { dlgSalvar = f; } };
 if (LIDER && LIDER.mins.every(m => m === 'secretaria') && SO_LE('aniv')) document.querySelectorAll('[data-mais-novo]').forEach(b => { b.hidden = true; b.style.display = 'none'; }); /* só consulta: nada para criar */
 UI_MODS = MODS.map(m => { const u = m.iniciar(CAIXA) || {};
