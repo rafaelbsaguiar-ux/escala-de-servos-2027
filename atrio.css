@@ -647,3 +647,16 @@ body.elider:not(.gv) #gTop,body.elider.gv #sTop{display:none!important}.cuida{fo
 /* Google Agenda sempre à vista em Agenda e Eventos, também no celular */
 .gh .sv-h{flex:1;min-width:220px}
 @media(max-width:900px){.gh .btn.gag{display:inline-flex;flex:1 1 100%;justify-content:center;min-height:50px}.gh .sv-h{flex:1 1 100%}}
+
+/* Membresia: situação na lista e seleção de várias pessoas */
+#toast.on:has(button){pointer-events:auto;display:flex;align-items:center;gap:16px;padding:6px 8px 6px 20px}#toast button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:inherit;font-weight:700;cursor:pointer}
+body:has(.m-bar:not([hidden])) #toast{bottom:104px}
+.m-top{display:flex;align-items:center;gap:10px;padding:4px 0 10px}.m-top span{flex:1;color:var(--mute);font-weight:600;font-size:14.5px}
+.m-sit{border:0;background:none;padding:6px 0;min-height:44px;display:inline-flex;align-items:center;cursor:pointer}.m-sit .tag::after{content:"";width:6px;height:6px;margin:-3px 0 0 8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.m-sit:hover .tag{box-shadow:0 0 0 2px var(--line)}
+.fl [data-mpara]{justify-content:space-between;cursor:pointer}.fl [data-mpara] small{color:var(--mute);font-weight:500}
+.tb tr[data-msel]{cursor:pointer}.tb tr[data-msel].on td{background:var(--pri-s)}.m-ck{width:22px;height:22px;margin:0 12px 0 0;vertical-align:middle;accent-color:var(--pri);flex:none}
+.m-bar{position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;padding:12px 14px 12px 20px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 28px rgba(20,30,60,.16)}.m-bar[hidden]{display:none}
+@media(max-width:900px){body:has(.m-bar:not([hidden])) #toast{bottom:calc(var(--barra) + 96px)}
+  .m-top{padding:10px 0 12px}.m-top .bl{min-height:44px}.m-bar{bottom:calc(var(--barra) + 12px)}
+  .tsit .nm span{align-self:end}.tsit .s2{display:none}.tsit .d2{grid-area:2/2;justify-self:start}.tsit .m-sit{margin-bottom:-8px}.tsit .m-ck{grid-area:1/1/3/2;width:26px;height:26px;margin:0 4px}
+  .tsit tr[data-msel].on td{background:none}.tsit tr[data-msel] .d2{margin-top:6px}}

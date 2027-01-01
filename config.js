@@ -34,7 +34,8 @@ window.IGREJA = {
     "start_kids": true,
     "midia": true,
     "lideres": true,
-    "cadastro_aniversariantes": true
+    "cadastro_aniversariantes": true,
+    "situacao_rapida": true
   },
   "KIDS_NOME": "Start Kids",
   "FIN_PIN_SAL": "imw-engenho-fin",

@@ -113,7 +113,7 @@
    Tudo o que é de cada igreja (nome, cores, planilhas e o que
    está ligado) fica no arquivo config.js.
    ========================================================= */
-const VERSAO = '2026.12.31-21';
+const VERSAO = '2026.12.31-22';
 /* Recursos que cada igreja liga ou desliga no config.js.
    Toda melhoria nova entra aqui. Sem "true" no config.js, ela fica desligada. */
 const RECURSOS = [
@@ -138,7 +138,8 @@ const RECURSOS = [
   { id: 'start_kids', nome: 'Ministério infantil: escala, lições, planos de aula, crianças e presença (pede o Apps Script versão 4)', desde: '2026.12.30-12' },
   { id: 'lideres', nome: 'Líderes cuidam do próprio ministério com nome e PIN (pede o Apps Script versão 5 e a opção de PIN novo)', desde: '2026.12.30-14' },
   { id: 'midia', nome: 'Mídia: escala, roteiro do culto, checklists, pedidos de arte e equipamentos (pede o Apps Script versão 7)', desde: '2026.12.30-17' },
-  { id: 'cadastro_aniversariantes', nome: 'Aniversariantes: a Secretaria cadastra ou importa uma planilha, e eles entram na Agenda e em Eventos (pede o Apps Script versão 10)', desde: '2026.12.31-20' }
+  { id: 'cadastro_aniversariantes', nome: 'Aniversariantes: a Secretaria cadastra ou importa uma planilha, e eles entram na Agenda e em Eventos (pede o Apps Script versão 10)', desde: '2026.12.31-20' },
+  { id: 'situacao_rapida', nome: 'Membresia: mudar a situação direto na lista, de uma pessoa ou de várias', desde: '2026.12.31-22' }
 ];
 const C = window.IGREJA || {};
 const DEMO = /[?&#]demo\b/i.test(location.href);

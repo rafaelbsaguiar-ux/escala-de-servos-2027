@@ -161,6 +161,8 @@ const real = {
     const out = {}; j.valueRanges.forEach((v, i) => out[titulos[i]] = v.values || []); return out;
   },
   async gravar(t, linha, vals, antes){ await confereLinha(t, linha, antes); await gf(`${SH()}/values/${rng(t, 'A' + linha)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [vals] }) }); },
+  /* só as células pedidas de uma coluna: [[linha, valor], …] */
+  async celulas(t, col, l){ await gf(`${SH()}/values:batchUpdate`, { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: l.map(([n, v]) => ({ range: `'${t.replace(/'/g, "''")}'!${colL(col)}${n}`, values: [[v]] })) }) }); },
   async incluir(t, vals){ await gf(`${SH()}/values/${rng(t, 'A1')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: [vals] }) }); },
   async incluirVarias(t, rows){ await gf(`${SH()}/values/${rng(t, 'A1')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body: JSON.stringify({ values: rows }) }); },
   async apagarVarias(sheetId, linhas){ await gf(`${SH()}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: [...linhas].sort((a, b) => b - a).map(l => ({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: l - 1, endIndex: l } } })) }) }); },
@@ -261,6 +263,7 @@ const demo = {
   st(){ return this.S || (this.S = demoStore()); },
   async meta(){ return { titulo: 'Gestão da igreja (demonstração)', abas: Object.keys(this.st()).map((t, i) => ({ title: t, sheetId: i })) }; },
   async ler(ts){ const o = {}; for (const t of ts) o[t] = (this.st()[t] || []).map(r => r.slice()); return o; },
+  async celulas(t, col, l){ const s = this.st()[t]; for (const [n, v] of l) s[n-1][col] = v; },
   async gravar(t, l, v){ const s = this.st()[t]; while (s.length < l) s.push([]); s[l-1] = v.slice(); },
   async incluir(t, v){ this.st()[t].push(v.slice()); },
   async apagar(id, l){ const t = Object.keys(this.st())[id]; this.st()[t].splice(l-1, 1); },
@@ -499,7 +502,7 @@ function toast(t){ const el = $('toast'); if (!el) return; el.textContent = t; e
 /* ---------- estado ---------- */
 const st = {
   v: INI, y: hoje.getFullYear(), m: hoje.getMonth(),
-  busca: '', status: 'Ativo', min: '', amSit: '', amPer: 'mes', orArea: '', agModo: 'mes', finSel: null
+  busca: '', status: 'Ativo', min: '', falta: '', sel: null, amSit: '', amPer: 'mes', orArea: '', agModo: 'mes', finSel: null
 };
 
 /* ---------- formulário genérico ---------- */
@@ -784,27 +787,82 @@ async function telaPainel(){
 const itemEv = e => `<div class="li"><span class="dt"><b>${pad(e.ini.getDate())}</b>${MESES[e.ini.getMonth()].slice(0,3)}</span><div class="tx"><b>${esc(e.titulo)}</b><small>${DIAS[e.ini.getDay()]}${e.niver ? '' : ` · ${hora(e)}`}${+ateDia(e) > +soDia(e.ini) ? ` · até ${fmtD(ateDia(e)).slice(0, 5)}` : ''}${e.local ? ' · ' + esc(e.local) : ''}</small></div></div>`;
 
 /* MEMBRESIA */
+const SIT_RAPIDA = ligado('situacao_rapida');
+const FALTA = { zap: ['Sem WhatsApp', r => !String(r.whats || '').trim()], nasc: ['Sem data de nascimento', r => !toDate(r.nasc)] };
+const sitMembro = r => String(r.status || '').trim() || 'Ativo';
+const sitsMembros = () => { const l = [...STATUS_MEMBRO]; for (const r of db.abas.membros || []) if (!l.some(s => fold(s) === fold(sitMembro(r)))) l.push(sitMembro(r)); return l; };
+let mVis = []; /* as pessoas que estão na tela, na ordem da lista */
 function telaMembros(){
-  const mem = db.abas.membros || [];
-  const sts = [...new Set([...STATUS_MEMBRO, ...mem.map(r => r.status).filter(Boolean)])];
-  const cont = s => mem.filter(r => fold(r.status || 'Ativo') === fold(s)).length;
+  const mem = db.abas.membros || [], mins = todosMin();
+  st.sel = null;
   app().innerHTML = cab('Membresia', `${mem.length} pessoas no cadastro`, `<button class="btn pri" data-novo="membro">${IC.mais}Novo membro</button>`) + avisoAbas() + `
   <div class="flt"><input type="search" id="mBusca" placeholder="Buscar por nome, telefone ou ministério" value="${esc(st.busca)}" aria-label="Buscar membros">
-    <select id="mMin" aria-label="Ministério"><option value="">Todos os ministérios</option>${todosMin().map(x => `<option${x === st.min ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-  <div class="row chips" role="group" aria-label="Status">${['Todos', ...sts].map(s => `<button class="chip" data-st="${esc(s)}" aria-pressed="${(st.status || 'Todos') === s}">${esc(s)} <span style="color:var(--mute)">${s === 'Todos' ? mem.length : cont(s)}</span></button>`).join('')}</div>
-  <section class="gcard tabela"><div class="scroll"><table class="tb tl"><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hm">Aniversário</th><th class="hm">Ministérios</th><th>Status</th></tr></thead><tbody id="mLista" class="${fold(st.status) === 'ativo' ? 'um' : ''}"></tbody></table></div></section>`;
+    ${mins.length || !SIT_RAPIDA ? `<select id="mMin" aria-label="Ministério"><option value="">Todos os ministérios</option>${mins.map(x => `<option${x === st.min ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}
+    ${SIT_RAPIDA ? `<select id="mFalta" aria-label="Dados do cadastro"><option value="">Todos os cadastros</option>${Object.entries(FALTA).map(([k, [t]]) => `<option value="${k}"${k === st.falta ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}</div>
+  <div class="row chips" role="group" aria-label="Situação">${['Todos', ...sitsMembros()].map(s => `<button class="chip" data-st="${esc(s)}" aria-pressed="${fold(st.status || 'Todos') === fold(s)}">${esc(s)} <span style="color:var(--mute)"></span></button>`).join('')}</div>
+  <section class="gcard tabela">${SIT_RAPIDA ? '<div class="m-top" id="mTopo"></div>' : ''}<div class="scroll"><table class="tb tl${SIT_RAPIDA ? ' tsit' : ''}"><thead><tr><th>Nome</th><th>WhatsApp</th><th class="hm">Aniversário</th><th class="hm">Ministérios</th><th>${SIT_RAPIDA ? 'Situação' : 'Status'}</th></tr></thead><tbody id="mLista" class="${!SIT_RAPIDA && fold(st.status) === 'ativo' ? 'um' : ''}"></tbody></table></div></section>
+  ${SIT_RAPIDA ? '<div class="m-bar" id="mBar" hidden></div>' : ''}`;
   listaMembros();
   $('mBusca').oninput = e => { st.busca = e.target.value; listaMembros(); };
-  $('mMin').onchange = e => { st.min = e.target.value; listaMembros(); };
+  if ($('mMin')) $('mMin').onchange = e => { st.min = e.target.value; listaMembros(); };
+  if ($('mFalta')) $('mFalta').onchange = e => { st.falta = e.target.value; listaMembros(); };
 }
 function listaMembros(){
-  const q = fold(st.busca);
-  const l = (db.abas.membros || []).filter(r => (st.status === 'Todos' || !st.status || fold(r.status || 'Ativo') === fold(st.status))
-    && (!st.min || lista(r.mins).includes(st.min))
-    && (!q || fold([r.nome, r.whats, r.mins, r.email].join(' ')).includes(q) || String(r.whats).replace(/\D/g,'').includes(q.replace(/\D/g,'') || '¬')))
-    .sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt'));
-  $('mLista').innerHTML = l.length ? l.map(r => { const n = toDate(r.nasc); return `<tr data-ed="membros:${r._aba}:${r._linha}"><td class="nm"><i class="av2 so-cel">${esc(iniciais(r.nome))}</i><span>${esc(r.nome)}</span>${r.whats ? `<a class="bz so-cel" href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(r.nome)}" onclick="event.stopPropagation()">${IC.zap}</a>` : ''}</td><td class="s2">${r.whats ? `<a href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(r.whats)}</a>` : '—'}</td><td class="hm">${n ? `${pad(n.getDate())}/${pad(n.getMonth()+1)}` : '—'}</td><td class="hm"><div class="tags">${lista(r.mins).map(x => `<span class="tag az">${esc(x)}</span>`).join('')}</div></td><td class="d2">${tagStatus(r.status)}</td></tr>`; }).join('')
+  const q = fold(st.busca), min = $('mMin') ? st.min : '', falta = SIT_RAPIDA && FALTA[st.falta];
+  const base = (db.abas.membros || []).filter(r => (!min || lista(r.mins).includes(min)) && (!falta || falta[1](r))
+    && (!q || fold([r.nome, r.whats, r.mins, r.email].join(' ')).includes(q) || String(r.whats).replace(/\D/g,'').includes(q.replace(/\D/g,'') || '¬')));
+  const da = s => fold(s || 'Todos') === 'todos' ? base : base.filter(r => fold(sitMembro(r)) === fold(s));
+  /* a contagem de cada situação acompanha a busca e os outros filtros */
+  for (const c of app().querySelectorAll('.chip[data-st]')) c.querySelector('span').textContent = da(c.dataset.st).length;
+  mVis = da(st.status).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt'));
+  const sel = st.sel;
+  $('mLista').innerHTML = mVis.length ? mVis.map((r, i) => { const n = toDate(r.nasc), on = sel?.has(r); return `<tr ${sel ? `data-msel="${i}" class="${on ? 'on' : ''}"` : `data-ed="membros:${esc(r._aba)}:${r._linha}"`}><td class="nm">${sel ? `<input type="checkbox" class="m-ck" aria-label="Selecionar ${esc(r.nome)}"${on ? ' checked' : ''}>` : `<i class="av2 so-cel">${esc(iniciais(r.nome))}</i>`}<span>${esc(r.nome)}</span>${r.whats && !sel ? `<a class="bz so-cel" href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" aria-label="WhatsApp de ${esc(r.nome)}" onclick="event.stopPropagation()">${IC.zap}</a>` : ''}</td><td class="s2">${r.whats && sel ? esc(r.whats) : r.whats ? `<a href="https://wa.me/${fone(r.whats)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(r.whats)}</a>` : '—'}</td><td class="hm">${n ? `${pad(n.getDate())}/${pad(n.getMonth()+1)}` : '—'}</td><td class="hm"><div class="tags">${lista(r.mins).map(x => `<span class="tag az">${esc(x)}</span>`).join('')}</div></td><td class="d2">${SIT_RAPIDA && !sel ? `<button class="m-sit" data-msit="${i}" aria-label="Mudar a situação de ${esc(r.nome)}. Agora: ${esc(sitMembro(r))}">${tagStatus(sitMembro(r))}</button>` : tagStatus(r.status)}</td></tr>`; }).join('')
     : `<tr><td colspan="5" class="vazio" style="text-align:center;padding:30px">Nenhum membro encontrado.</td></tr>`;
+  if (SIT_RAPIDA) barraMembros();
+}
+function barraMembros(){
+  const sel = st.sel, n = sel?.size || 0, pes = k => `${k} ${k === 1 ? 'pessoa' : 'pessoas'}`, todos = mVis.length && mVis.every(r => sel?.has(r));
+  $('mTopo').innerHTML = `<span>${pes(mVis.length)}</span>${sel ? `<button class="bl" data-mtodos${mVis.length ? '' : ' disabled'}>${todos ? 'Desmarcar todos' : 'Marcar todos'}</button><button class="bl" data-mfim>Cancelar</button>` : `<button class="bl" data-mini${mVis.length ? '' : ' disabled'}>Selecionar vários</button>`}`;
+  $('mBar').hidden = !n;
+  $('mBar').innerHTML = n ? `<b>${pes(n)}</b><button class="btn pri" data-mlote>Mudar situação</button>` : '';
+}
+let mAlvo = [];
+function escolheSit(regs){
+  mAlvo = regs; const uma = regs.length === 1 && fold(sitMembro(regs[0]));
+  folha(regs.length === 1 ? esc(regs[0].nome) : `Mudar ${regs.length} pessoas para`, `<div class="fl solta">${sitsMembros().map(s => `<button data-mpara="${esc(s)}"${uma === fold(s) ? ' aria-current="true"' : ''}>${tagStatus(s)}${uma === fold(s) ? '<small>situação atual</small>' : ''}</button>`).join('')}</div>`);
+}
+/* muda só a coluna da situação. Antes de gravar confere se cada linha ainda é da mesma pessoa */
+async function gravaSit(pares){
+  for (const aba of new Set(pares.map(p => p.r._aba))){
+    const meus = pares.filter(p => p.r._aba === aba), linhas = (await api.ler([aba]))[aba] || [], cab = (linhas[0] || []).slice();
+    if (meus.some(({ r }) => !mesmaLinha(linhas[r._linha - 1], r._raw))){ await carregar(true); throw new Error('outra pessoa mudou o cadastro agora há pouco. A lista foi atualizada, tente de novo.'); }
+    let col = mapear(cab, TABS.membros).status;
+    if (col == null){ col = cab.length; cab.push('Status'); await api.gravar(aba, 1, cab); for (const r of db.abas.membros) if (r._aba === aba) r._cab = cab; }
+    await api.celulas(aba, col, meus.map(({ r, v }) => [r._linha, v]));
+    for (const { r, v } of meus){ const l = r._raw.slice(); while (l.length <= col) l.push(''); l[col] = v; r._raw = l; r.status = v; }
+  }
+}
+let mGravando = false;
+async function mudaSit(pares, msg, desfaz){
+  if (mGravando || !pares.length) return;
+  mGravando = true; toast('Salvando…');
+  const antes = pares.map(({ r }) => ({ r, v: r.status }));
+  try { await gravaSit(pares); toast(msg); if (desfaz){ const b = document.createElement('button'); b.textContent = 'Desfazer'; b.onclick = () => mudaSit(antes, 'Pronto, voltou como estava.'); $('toast').append(b); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('on'), 8000); } }
+  catch (e) { toast('Não salvou: ' + e.message); }
+  finally { mGravando = false; if (st.v === 'g-membros' && $('mLista')) telaMembros(); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-mpara]'); if (!b) return;
+  const v = b.dataset.mpara, regs = mAlvo.filter(r => fold(sitMembro(r)) !== fold(v)); $('folha').close();
+  if (!regs.length){ if (st.sel) telaMembros(); return toast('Já estava assim. Nada mudou.'); }
+  mudaSit(regs.map(r => ({ r, v })), regs.length === 1 ? `${primeiro(regs[0].nome)}: ${v.toLowerCase()}.` : `${regs.length} pessoas: ${v.toLowerCase()}.`, true); });
+function cliqueMembros(t){
+  let b;
+  if (b = t.closest('[data-msit]')){ escolheSit([mVis[+b.dataset.msit]]); return true; }
+  if (b = t.closest('[data-msel]')){ const r = mVis[+b.dataset.msel], on = !st.sel.has(r); st.sel[on ? 'add' : 'delete'](r); b.classList.toggle('on', on); b.querySelector('.m-ck').checked = on; barraMembros(); return true; }
+  if (t.closest('[data-mini]')){ st.sel = new Set(); listaMembros(); return true; }
+  if (t.closest('[data-mfim]')){ st.sel = null; listaMembros(); return true; }
+  if (t.closest('[data-mtodos]')){ const todos = mVis.every(r => st.sel.has(r)); mVis.forEach(r => st.sel[todos ? 'delete' : 'add'](r)); listaMembros(); return true; }
+  if (t.closest('[data-mlote]')){ escolheSit([...st.sel]); return true; }
 }
 
 /* ANIVERSARIANTES */
@@ -2145,6 +2203,7 @@ app().addEventListener('click', async e => {
   if (st.v === 'g-louvor' && cliqueLouvor(t)) return;
   if (st.v === 'g-escala' || t.closest('[data-ea]')) return cliqueEscala(t);
   if (st.v === 'g-dados' && !t.closest('[data-ed]')) return cliqueDados(t);
+  if (st.v === 'g-membros' && cliqueMembros(t)) return;
   for (const m of UI_MODS) if (m.clique?.(t, e)) return;
   if (t.closest('[data-irprog]')){ st.dk = 'programas'; location.hash = '#g-dados'; return; }
   const nv = t.closest('[data-novo]');
@@ -2158,7 +2217,7 @@ app().addEventListener('click', async e => {
   const ta = t.closest('[data-tav]'); if (ta){ const r = acharA(ta.dataset.tav); const i = faseIdx(r) + 1; return acao(ta, () => salvar('trilha', r, { fase: FASES[i], sit: 'Convidado' }), `${primeiro(r.nome)} foi para ${FASES[i]}.`); }
   const vf = t.closest('[data-vfeita]'); if (vf){ const r = acharA(vf.dataset.vfeita); return acao(vf, () => salvar('visitas', r, { sit: 'Realizada' }), 'Visita marcada como realizada.'); }
   const av = t.closest('[data-agv]'); if (av){ const r = acharA(av.dataset.agv); return formVisita(null, { pessoa: r.nome, end: r.end, resp: r.resp, tipo: 'Visita', sit: 'Agendada', data: fmtD(hoje) }); }
-  const sb = t.closest('[data-st]'); if (sb){ st.status = sb.dataset.st; return telaMembros(); }
+  const sb = t.closest('[data-st]'); if (sb){ st.status = sb.dataset.st; for (const c of app().querySelectorAll('.chip[data-st]')) c.setAttribute('aria-pressed', c === sb); if (!SIT_RAPIDA) return telaMembros(); return listaMembros(); }
   const sit = t.closest('[data-sit]'); if (sit){ st.amSit = sit.dataset.sit; return telaAmigos(); }
   const per = t.closest('[data-per]'); if (per){ st.amPer = per.dataset.per; st.amSit = ''; return telaAmigos(); }
   const ar = t.closest('[data-ar]'); if (ar){ st.orArea = ar.dataset.ar; return telaOracao(); }
